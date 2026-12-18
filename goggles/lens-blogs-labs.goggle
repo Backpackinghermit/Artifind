@@ -1,5 +1,5 @@
 ! name: Artifind Lens — Institutional Blogs & Conservation Labs
-! description: Focus lens that elevates museum/library/archive blogs, university labs, and independent conservator treatment notes above generic encyclopedias.
+! description: Focus lens that elevates museum/library/archive blogs, university labs, and independent conservator treatment notes above generic encyclopedias and major reference portals.
 ! public: true
 ! author: Sean Billups
 ! homepage: https://artifind.org
@@ -7,42 +7,49 @@
 ! license: MIT
 
 ! ============================================================================
-! Boost Blog, Lab Note & Treatment Writeup URL Patterns
+! Strong Boost for Blog, Lab Note & Treatment Writeup URL Patterns ($boost=7..9)
+! Higher than Core Tier 1 ($boost=6) so small blogs rise to the top in this lens
 ! ============================================================================
-/blog/$boost=5
-/blogs/$boost=5
-*/blog/*$boost=4
-*/blogs/*$boost=4
-*/stories/*$boost=3
-*/behind-the-scenes*$boost=4
-*/lab-notes*$boost=5
-*/treatment*$boost=4
-*/case-stud*$boost=4
-*/conservation-blog*$boost=7
-*/conservation-lab*$boost=7
+/blog/$boost=8
+/blogs/$boost=8
+*/blog/*$boost=8
+*/blogs/*$boost=8
+*/blog_posts/*$boost=8
+https://blog.*$boost=8
+https://blogs.*$boost=8
+*/conservation-blog*$boost=9
+*/conservation-lab*$boost=9
+*/lab-notes*$boost=8
+*/behind-the-scenes*$boost=7
+*/stories/*$boost=6
+*/treatment*$boost=6
+*/case-stud*$boost=6
 
-! Museum TLD & common independent/small-institution blog hosts
-*.museum^$boost=6
-*.wordpress.com^$boost=4
-*.blogspot.com^$boost=3
-*.substack.com^$boost=3
+! Museum TLD & independent/institutional blog platforms
+*.museum^$boost=8
+*.academicblogs.co.uk^$boost=9
+*.wordpress.com^$boost=8
+*.blogspot.com^$boost=8
+*.substack.com^$boost=7
 
 ! Known active conservation & collections-care blogs
-$boost=7,site=stories.getty.edu
-$boost=7,site=blogs.loc.gov
-$boost=7,site=blogs.bl.uk
-$boost=7,site=blog.nationalarchives.gov.uk
-$boost=7,site=blog.tepapa.govt.nz
-$boost=7,site=blogs.bodleian.ox.ac.uk
-$boost=7,site=blog.britishmuseum.org
-$boost=7,site=blog.smb.museum
-$boost=7,site=conservation.nma.gov.au
+$boost=9,site=stories.getty.edu
+$boost=9,site=blogs.getty.edu
+$boost=9,site=blogs.loc.gov
+$boost=9,site=blogs.bl.uk
+$boost=9,site=blog.nationalarchives.gov.uk
+$boost=9,site=blog.tepapa.govt.nz
+$boost=9,site=blogs.bodleian.ox.ac.uk
+$boost=9,site=blog.britishmuseum.org
+$boost=9,site=blog.smb.museum
+$boost=9,site=conservation.nma.gov.au
+$boost=9,site=blog.library.si.edu
 
 ! ============================================================================
 ! Gently Downrank Generic Encyclopedias & Dictionaries
 ! ============================================================================
-$downrank=4,site=wikipedia.org
-$downrank=4,site=en.wikipedia.org
-$downrank=4,site=britannica.com
-$downrank=5,site=merriam-webster.com
-$downrank=5,site=dictionary.com
+$downrank=5,site=wikipedia.org
+$downrank=5,site=en.wikipedia.org
+$downrank=5,site=britannica.com
+$downrank=6,site=merriam-webster.com
+$downrank=6,site=dictionary.com

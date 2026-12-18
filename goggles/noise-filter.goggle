@@ -107,3 +107,11 @@ $downrank=6,site=chegg.com
 $downrank=6,site=coursehero.com
 $downrank=5,site=scribd.com
 $downrank=5,site=slideshare.net
+
+! ============================================================================
+! Duplicate Wiki / Figure-Only & Off-Topic Subpaths on Heritage Domains
+! ============================================================================
+/index.php*$downrank=8,site=conservation-wiki.com
+*/figures/*$downrank=8,site=heritagesciencejournal.springeropen.com
+/listing/*$downrank=6,site=historicengland.org.uk
+/education/teaching-resources/*$downrank=6,site=nationalarchives.gov.uk

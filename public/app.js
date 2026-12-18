@@ -6,9 +6,10 @@
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
-  const CSE_ID = '63454d5133bcf4051';
+  const SEARCH_API = '/api/search';
   const OPENALEX_BASE = 'https://api.openalex.org/works';
   const PER_PAGE = 15;
+  const VALID_LENSES = new Set(['all', 'blogs', 'archaeology', 'materials']);
 
   // Theme toggle
   const themeBtn = document.getElementById('themeToggle');
@@ -55,16 +56,222 @@ document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const query = (params.get('q') || '').trim();
   const initialTab = params.get('tab') === 'papers' ? 'papers' : 'web';
+  const initialLensParam = (params.get('lens') || 'all').toLowerCase();
+  const initialLens = VALID_LENSES.has(initialLensParam) ? initialLensParam : 'all';
+  const initialStrict = params.get('strict') === '1';
+  const initialWebPage = Math.min(Math.max(Number.parseInt(params.get('page') || '1', 10) || 1, 1), 10);
   const isSearchPage = document.body.classList.contains('mode-home');
 
-  let cseLoaded = false;
-  const loadCse = () => {
-    if (cseLoaded) return;
-    cseLoaded = true;
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://cse.google.com/cse.js?cx=${CSE_ID}`;
-    document.head.appendChild(script);
+  // Brave Web Search state & helpers
+  const webState = {
+    page: initialWebPage,
+    lens: initialLens,
+    strict: initialStrict,
+    loadedKey: '',
+    abortController: null,
+  };
+
+  const buildWebCard = (item) => {
+    const article = document.createElement('article');
+    article.className = 'web-card';
+
+    const sourceRow = document.createElement('div');
+    sourceRow.className = 'web-source';
+
+    if (item.favicon) {
+      const img = document.createElement('img');
+      img.className = 'web-favicon';
+      img.src = item.favicon;
+      img.alt = '';
+      img.width = 16;
+      img.height = 16;
+      img.loading = 'lazy';
+      img.addEventListener('error', () => {
+        img.hidden = true;
+      });
+      sourceRow.appendChild(img);
+    }
+
+    const hostSpan = document.createElement('span');
+    hostSpan.className = 'web-host';
+    hostSpan.textContent = item.hostname || item.siteName || '';
+    sourceRow.appendChild(hostSpan);
+
+    if (item.displayPath) {
+      const pathSpan = document.createElement('span');
+      pathSpan.className = 'web-path';
+      pathSpan.textContent = item.displayPath;
+      sourceRow.appendChild(pathSpan);
+    }
+
+    if (item.age) {
+      const sep = document.createElement('span');
+      sep.className = 'paper-meta-sep';
+      sep.textContent = '\u00b7';
+      sep.setAttribute('aria-hidden', 'true');
+      sourceRow.appendChild(sep);
+
+      const ageSpan = document.createElement('span');
+      ageSpan.className = 'web-age';
+      ageSpan.textContent = item.age;
+      sourceRow.appendChild(ageSpan);
+    }
+
+    article.appendChild(sourceRow);
+
+    const h3 = document.createElement('h3');
+    h3.className = 'web-title';
+    const link = document.createElement('a');
+    link.href = item.url || '#';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = item.title || 'Untitled result';
+    h3.appendChild(link);
+    article.appendChild(h3);
+
+    if (item.description) {
+      const p = document.createElement('p');
+      p.className = 'web-snippet';
+      p.textContent = item.description;
+      article.appendChild(p);
+    }
+
+    if (Array.isArray(item.extraSnippets) && item.extraSnippets.length > 0) {
+      const extra = document.createElement('p');
+      extra.className = 'web-extra-snippet';
+      extra.textContent = item.extraSnippets[0];
+      article.appendChild(extra);
+    }
+
+    return article;
+  };
+
+  const syncWebUrl = () => {
+    const nextUrl = new URL(window.location.href);
+    if (webState.lens !== 'all') {
+      nextUrl.searchParams.set('lens', webState.lens);
+    } else {
+      nextUrl.searchParams.delete('lens');
+    }
+    if (webState.strict) {
+      nextUrl.searchParams.set('strict', '1');
+    } else {
+      nextUrl.searchParams.delete('strict');
+    }
+    if (webState.page > 1) {
+      nextUrl.searchParams.set('page', String(webState.page));
+    } else {
+      nextUrl.searchParams.delete('page');
+    }
+    window.history.replaceState(null, '', nextUrl.toString());
+
+    const topLensInput = document.getElementById('topLensInput');
+    const topStrictInput = document.getElementById('topStrictInput');
+    if (topLensInput) {
+      topLensInput.disabled = webState.lens === 'all';
+      topLensInput.value = webState.lens === 'all' ? '' : webState.lens;
+    }
+    if (topStrictInput) {
+      topStrictInput.disabled = !webState.strict;
+      topStrictInput.value = webState.strict ? '1' : '';
+    }
+  };
+
+  const fetchWebResults = async () => {
+    const listEl = document.getElementById('webResultsList');
+    const countEl = document.getElementById('webCount');
+    const pagEl = document.getElementById('webPagination');
+    const prevBtn = document.getElementById('webPrev');
+    const nextBtn = document.getElementById('webNext');
+    const pageInfo = document.getElementById('webPageInfo');
+
+    if (!listEl || !countEl || !query) return;
+
+    const requestKey = `${query}|${webState.page}|${webState.lens}|${webState.strict}`;
+    if (webState.loadedKey === requestKey) return;
+
+    if (webState.abortController) {
+      webState.abortController.abort();
+    }
+    const controller = new AbortController();
+    webState.abortController = controller;
+
+    countEl.textContent = 'Searching conservation sources\u2026';
+    listEl.innerHTML = '<div class="papers-state">Loading web results\u2026</div>';
+    if (pagEl) pagEl.hidden = true;
+
+    const url = new URL(SEARCH_API, window.location.origin);
+    url.searchParams.set('q', query);
+    url.searchParams.set('page', String(webState.page));
+    if (webState.lens !== 'all') url.searchParams.set('lens', webState.lens);
+    if (webState.strict) url.searchParams.set('strict', '1');
+
+    try {
+      const response = await fetch(url.toString(), { signal: controller.signal });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || `Search responded with status ${response.status}`);
+      }
+
+      webState.loadedKey = requestKey;
+      const results = Array.isArray(data.results) ? data.results : [];
+      const lensLabel =
+        webState.lens === 'blogs'
+          ? 'Blogs & Labs lens'
+          : webState.lens === 'archaeology'
+            ? 'Archaeology lens'
+            : webState.lens === 'materials'
+              ? 'Materials Science lens'
+              : 'All conservation sources';
+
+      countEl.textContent =
+        results.length > 0
+          ? `Page ${webState.page} \u00b7 ${results.length} ${results.length === 1 ? 'result' : 'results'} (${lensLabel})`
+          : `No results (${lensLabel})`;
+
+      listEl.innerHTML = '';
+
+      if (results.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'papers-state';
+        empty.textContent = webState.strict
+          ? 'No results matched with Strict field context enabled. Try turning it off or broadening your terms.'
+          : 'No web results matched your search. Try different or broader terms.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      results.forEach((item) => fragment.appendChild(buildWebCard(item)));
+      listEl.appendChild(fragment);
+
+      if (pagEl && (webState.page > 1 || data.hasMore)) {
+        pagEl.hidden = false;
+        if (prevBtn) prevBtn.disabled = webState.page <= 1;
+        if (nextBtn) nextBtn.disabled = !data.hasMore;
+        if (pageInfo) pageInfo.textContent = `Page ${webState.page}`;
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      countEl.textContent = 'Could not load web results';
+      listEl.innerHTML = '';
+
+      const box = document.createElement('div');
+      box.className = 'papers-state';
+      const msg = document.createElement('p');
+      msg.textContent = err.message || 'Unable to reach search right now. Please try again.';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'pill-link';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', () => {
+        webState.loadedKey = '';
+        fetchWebResults();
+      });
+      box.appendChild(msg);
+      box.appendChild(retry);
+      listEl.appendChild(box);
+    }
   };
 
   // OpenAlex Academic Papers state & helpers
@@ -344,13 +551,74 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isPapers) {
         fetchPapers();
       } else {
-        loadCse();
+        fetchWebResults();
       }
     };
 
     tabButtons.forEach((btn) => {
       btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
     });
+
+    // Web lens, strict context & pagination controls
+    const lensPills = document.querySelectorAll('.lens-pill');
+    const strictCheckbox = document.getElementById('webStrictContext');
+    const webPrevBtn = document.getElementById('webPrev');
+    const webNextBtn = document.getElementById('webNext');
+
+    const syncLensPills = () => {
+      lensPills.forEach((pill) => {
+        const active = pill.dataset.lens === webState.lens;
+        pill.classList.toggle('is-active', active);
+        pill.setAttribute('aria-pressed', String(active));
+      });
+    };
+
+    syncLensPills();
+    if (strictCheckbox) strictCheckbox.checked = webState.strict;
+    syncWebUrl();
+
+    lensPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const nextLens = pill.dataset.lens || 'all';
+        if (nextLens === webState.lens) return;
+        webState.lens = nextLens;
+        webState.page = 1;
+        syncLensPills();
+        syncWebUrl();
+        fetchWebResults();
+      });
+    });
+
+    if (strictCheckbox) {
+      strictCheckbox.addEventListener('change', () => {
+        webState.strict = strictCheckbox.checked;
+        webState.page = 1;
+        syncWebUrl();
+        fetchWebResults();
+      });
+    }
+
+    if (webPrevBtn) {
+      webPrevBtn.addEventListener('click', () => {
+        if (webState.page > 1) {
+          webState.page -= 1;
+          syncWebUrl();
+          fetchWebResults();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    }
+
+    if (webNextBtn) {
+      webNextBtn.addEventListener('click', () => {
+        if (webState.page < 10) {
+          webState.page += 1;
+          syncWebUrl();
+          fetchWebResults();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    }
 
     // Papers filter & pagination controls
     const oaCheckbox = document.getElementById('papersOaOnly');

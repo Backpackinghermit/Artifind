@@ -1,0 +1,14 @@
+{
+  "name": "artifind",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Cultural heritage & conservation science search powered by Brave Search Goggles and OpenAlex.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "validate:goggles": "python3 scripts/benchmark_goggles.py --validate"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

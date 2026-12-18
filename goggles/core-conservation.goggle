@@ -7,125 +7,137 @@
 ! license: MIT
 
 ! ============================================================================
-! TIER 1: Core Conservation Reference, Standards & Research Hubs ($boost=8..9)
+! TIER 1: Core Conservation Reference, Standards & Research Hubs ($boost=6)
+! Balanced at 6 so core hubs beat general web noise without overpowering
+! small institutional blogs when the Blogs & Labs lens is active.
 ! ============================================================================
-$boost=9,site=conservation-wiki.com
-$boost=9,site=culturalheritage.org
-$boost=9,site=cool.culturalheritage.org
-$boost=9,site=jaic.culturalheritage.org
-$boost=9,site=getty.edu
-$boost=9,site=aata.getty.edu
-$boost=9,site=iccrom.org
-$boost=9,site=iiconservation.org
-$boost=9,site=icon.org.uk
-$boost=9,site=icom-cc.org
-$boost=9,site=cameo.mfa.org
-$boost=9,site=nedcc.org
-$boost=9,site=bcin.ca
-$boost=9,site=heritagesciencejournal.springeropen.com
+$boost=6,site=conservation-wiki.com
+$boost=6,site=culturalheritage.org
+$boost=6,site=cool.culturalheritage.org
+$boost=6,site=jaic.culturalheritage.org
+$boost=6,site=getty.edu
+$boost=6,site=aata.getty.edu
+$boost=6,site=iccrom.org
+$boost=6,site=iiconservation.org
+$boost=6,site=icon.org.uk
+$boost=6,site=icom-cc.org
+$boost=6,site=cameo.mfa.org
+$boost=6,site=nedcc.org
+$boost=6,site=bcin.ca
+$boost=6,site=heritagesciencejournal.springeropen.com
 
 ! Path-scoped national conservation institutes on multi-topic gov domains
-/en/conservation-institute/*$boost=9,site=canada.ca
-/fr/institut-conservation/*$boost=9,site=canada.ca
-/preservation/*$boost=8,site=loc.gov
-/preservation/*$boost=8,site=archives.gov
-/museum/*$boost=8,site=nps.gov
-/subjects/ncptt/*$boost=8,site=nps.gov
-/mci/*$boost=8,site=si.edu
+/en/conservation-institute/*$boost=6,site=canada.ca
+/fr/institut-conservation/*$boost=6,site=canada.ca
+/preservation/*$boost=6,site=loc.gov
+/preservation/*$boost=6,site=archives.gov
+/museum/*$boost=6,site=nps.gov
+/subjects/ncptt/*$boost=6,site=nps.gov
+/mci/*$boost=6,site=si.edu
 
 ! Regional & international conservation associations and technical hubs
-$boost=8,site=cac-accr.ca
-$boost=8,site=aiccm.org.au
-$boost=8,site=ecco-eu.org
-$boost=8,site=connectingtocollections.org
-$boost=8,site=imagepermanenceinstitute.org
-$boost=8,site=culturalheritageimaging.org
-$boost=8,site=historicengland.org.uk
-$boost=8,site=cultureelerfgoed.nl
-$boost=8,site=sral.nl
-$boost=8,site=irug.org
-$boost=8,site=colourlex.com
-$boost=8,site=materialarchiv.ch
-$boost=8,site=conservationphysics.org
-$boost=8,site=ccaha.org
-$boost=8,site=preserveart.org
-$boost=8,site=williamstownart.org
-$boost=8,site=icom.museum
-$boost=8,site=icomos.org
-$boost=8,site=mci.si.edu
+$boost=6,site=cac-accr.ca
+$boost=6,site=aiccm.org.au
+$boost=6,site=ecco-eu.org
+$boost=6,site=connectingtocollections.org
+$boost=6,site=imagepermanenceinstitute.org
+$boost=6,site=culturalheritageimaging.org
+$boost=6,site=cultureelerfgoed.nl
+$boost=6,site=sral.nl
+$boost=6,site=irug.org
+$boost=6,site=colourlex.com
+$boost=6,site=materialarchiv.ch
+$boost=6,site=conservationphysics.org
+$boost=6,site=ccaha.org
+$boost=6,site=preserveart.org
+$boost=6,site=williamstownart.org
+$boost=6,site=icom.museum
+$boost=6,site=icomos.org
+$boost=6,site=mci.si.edu
+
+! Path-scoped boosts for broad UK heritage/archive domains
+/advice/*$boost=6,site=historicengland.org.uk
+/research/*$boost=6,site=historicengland.org.uk
+/conservation*$boost=6,site=historicengland.org.uk
+$boost=3,site=historicengland.org.uk
+/information-management/*$boost=5,site=nationalarchives.gov.uk
+/archives-sector/*$boost=5,site=nationalarchives.gov.uk
+/conservation*$boost=6,site=nationalarchives.gov.uk
+$boost=3,site=nationalarchives.gov.uk
 
 ! ============================================================================
-! TIER 2: Museums, Libraries, Archives, Programs & Labs ($boost=5..7)
+! TIER 2: Museums, Libraries, Archives, Programs & Labs ($boost=4..5)
 ! ============================================================================
 ! Major museum research & conservation portals
-$boost=6,site=rijksmuseum.nl
-$boost=6,site=britishmuseum.org
-$boost=6,site=metmuseum.org
-$boost=6,site=nga.gov
-$boost=6,site=vam.ac.uk
-$boost=6,site=nationalgallery.org.uk
-$boost=6,site=tate.org.uk
-$boost=6,site=harvardartmuseums.org
-$boost=6,site=artinstituteofchicago.org
-$boost=6,site=mfa.org
-$boost=6,site=clevelandart.org
-$boost=6,site=philamuseum.org
-$boost=6,site=lacma.org
-$boost=6,site=brooklynmuseum.org
-$boost=6,site=amnh.org
-$boost=6,site=fieldmuseum.org
-$boost=6,site=smb.museum
-$boost=6,site=louvre.fr
-$boost=6,site=c2rmf.fr
-$boost=6,site=museodelprado.es
-$boost=6,site=nma.gov.au
-$boost=6,site=tepapa.govt.nz
-$boost=6,site=nationalmuseum.se
-$boost=6,site=natmus.dk
-$boost=6,site=nasjonalmuseet.no
-$boost=6,site=winterthur.org
-$boost=6,site=cmog.org
-$boost=6,site=themorgan.org
-$boost=6,site=huntington.org
-$boost=6,site=folger.edu
-$boost=6,site=si.edu
+$boost=4,site=rijksmuseum.nl
+$boost=4,site=britishmuseum.org
+$boost=4,site=metmuseum.org
+$boost=4,site=nga.gov
+$boost=4,site=vam.ac.uk
+$boost=4,site=nationalgallery.org.uk
+$boost=4,site=tate.org.uk
+$boost=4,site=harvardartmuseums.org
+$boost=4,site=artinstituteofchicago.org
+$boost=4,site=mfa.org
+$boost=4,site=clevelandart.org
+$boost=4,site=philamuseum.org
+$boost=4,site=lacma.org
+$boost=4,site=brooklynmuseum.org
+$boost=4,site=amnh.org
+$boost=4,site=fieldmuseum.org
+$boost=4,site=smb.museum
+$boost=4,site=louvre.fr
+$boost=5,site=c2rmf.fr
+$boost=4,site=museodelprado.es
+$boost=4,site=nma.gov.au
+$boost=4,site=tepapa.govt.nz
+$boost=4,site=nationalmuseum.se
+$boost=4,site=natmus.dk
+$boost=4,site=nasjonalmuseet.no
+$boost=5,site=winterthur.org
+$boost=4,site=cmog.org
+$boost=4,site=themorgan.org
+$boost=4,site=huntington.org
+$boost=4,site=folger.edu
+$boost=4,site=si.edu
 
 ! Libraries, archives, digital preservation & specialist societies
-$boost=6,site=dpconline.org
-$boost=6,site=bavc.org
-$boost=6,site=spnhc.org
-$boost=6,site=clir.org
-$boost=6,site=imls.gov
-$boost=6,site=mediaarea.net
-$boost=6,site=bodleian.ox.ac.uk
-$boost=6,site=bl.uk
-$boost=6,site=nationalarchives.gov.uk
+$boost=5,site=dpconline.org
+$boost=5,site=bavc.org
+$boost=5,site=spnhc.org
+$boost=5,site=clir.org
+$boost=4,site=imls.gov
+$boost=4,site=mediaarea.net
+$boost=4,site=bodleian.ox.ac.uk
+$boost=4,site=bl.uk
 
 ! University conservation programs & institutional blogs
-$boost=7,site=artcons.udel.edu
-$boost=7,site=courtauld.ac.uk
-$boost=7,site=westdean.ac.uk
-$boost=7,site=stories.getty.edu
-$boost=7,site=blogs.loc.gov
-$boost=7,site=blogs.bl.uk
-$boost=7,site=blog.nationalarchives.gov.uk
-$boost=7,site=blog.tepapa.govt.nz
-$boost=7,site=blogs.bodleian.ox.ac.uk
-$boost=7,site=blog.britishmuseum.org
-$boost=7,site=blog.smb.museum
-$boost=7,site=conservation.nma.gov.au
-$boost=6,site=theconservationcenter.com
-$boost=6,site=padfield.org
-/conservation*$boost=7,site=ifa.nyu.edu
-/conservation*$boost=7,site=buffalostate.edu
-/conservation*$boost=7,site=queensu.ca
-/conservation*$boost=7,site=cardiff.ac.uk
-/conservation*$boost=7,site=northumbria.ac.uk
-/conservation*$boost=7,site=ucl.ac.uk
+$boost=5,site=artcons.udel.edu
+$boost=5,site=courtauld.ac.uk
+$boost=5,site=westdean.ac.uk
+$boost=5,site=stories.getty.edu
+$boost=5,site=blogs.getty.edu
+$boost=5,site=blogs.loc.gov
+$boost=5,site=blogs.bl.uk
+$boost=5,site=blog.nationalarchives.gov.uk
+$boost=5,site=blog.tepapa.govt.nz
+$boost=5,site=blogs.bodleian.ox.ac.uk
+$boost=5,site=blog.britishmuseum.org
+$boost=5,site=blog.smb.museum
+$boost=5,site=conservation.nma.gov.au
+$boost=5,site=blog.library.si.edu
+$boost=5,site=theconservationcenter.com
+$boost=5,site=padfield.org
+/conservation*$boost=5,site=ifa.nyu.edu
+/conservation*$boost=5,site=buffalostate.edu
+/conservation*$boost=5,site=queensu.ca
+/conservation*$boost=5,site=cardiff.ac.uk
+/conservation*$boost=5,site=northumbria.ac.uk
+/conservation*$boost=5,site=ucl.ac.uk
 
 ! Technical pigment & conservation supply references (moderate boost)
-$boost=4,site=naturalpigments.com
-$boost=3,site=kremer-pigmente.com
+$boost=3,site=naturalpigments.com
+$boost=2,site=kremer-pigmente.com
 $boost=2,site=talasonline.com
 
 ! ============================================================================
