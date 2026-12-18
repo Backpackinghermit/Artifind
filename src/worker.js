@@ -8,19 +8,35 @@
 const BRAVE_WEB_ENDPOINT = 'https://api.search.brave.com/res/v1/web/search';
 const RAW_GOGGLES_BASE = 'https://raw.githubusercontent.com/Backpackinghermit/Artifind/main/goggles';
 
-const CORE_GOGGLES = [
-  `${RAW_GOGGLES_BASE}/core-conservation.goggle`,
-  `${RAW_GOGGLES_BASE}/noise-filter.goggle`,
-];
+const CORE_GOGGLE = `${RAW_GOGGLES_BASE}/core-conservation.goggle`;
+const NOISE_GOGGLE = `${RAW_GOGGLES_BASE}/noise-filter.goggle`;
 
-const LENS_GOGGLES = {
-  all: null,
-  blogs: `${RAW_GOGGLES_BASE}/lens-blogs-labs.goggle`,
-  archaeology: `${RAW_GOGGLES_BASE}/lens-archaeology.goggle`,
-  materials: `${RAW_GOGGLES_BASE}/lens-materials.goggle`,
+const LENS_CONFIG = {
+  all: {
+    goggles: [CORE_GOGGLE, NOISE_GOGGLE],
+    hint: '',
+    skipHintRegex: null,
+  },
+  blogs: {
+    // Omit CORE_GOGGLE so Tier 1 wikis/journals don't overpower small blogs ($boost beats $downrank)
+    goggles: [NOISE_GOGGLE, `${RAW_GOGGLES_BASE}/lens-blogs-labs.goggle`],
+    hint: ' (blog OR "conservation lab" OR "behind the scenes" OR "collections care")',
+    skipHintRegex: /\bblog\b/i,
+  },
+  archaeology: {
+    goggles: [CORE_GOGGLE, NOISE_GOGGLE, `${RAW_GOGGLES_BASE}/lens-archaeology.goggle`],
+    hint: ' (archaeology OR archaeological OR excavation OR artifact OR artefact)',
+    skipHintRegex: /\b(archaeolog\w*|archeolog\w*|excavat\w*)\b/i,
+  },
+  materials: {
+    goggles: [CORE_GOGGLE, NOISE_GOGGLE, `${RAW_GOGGLES_BASE}/lens-materials.goggle`],
+    hint: ' (spectroscopy OR analysis OR chemistry OR polymer OR solubility OR pigment)',
+    skipHintRegex: /\b(spectroscop\w*|xrf|ftir|raman|chemistr\w*|polymer\w*)\b/i,
+  },
 };
 
 const STRICT_SUFFIX = ' (conservation OR heritage OR museum OR archival)';
+const CACHE_VERSION = '2';
 const RESULTS_PER_PAGE = 15;
 const MAX_PAGE = 10; // Brave Search offset supports 0..9
 const CACHE_TTL_SECONDS = 60 * 60 * 6; // 6 hours
@@ -128,11 +144,13 @@ async function handleSearch(request, env, ctx) {
   const offset = page - 1;
 
   const requestedLens = (reqUrl.searchParams.get('lens') || 'all').toLowerCase();
-  const lens = Object.prototype.hasOwnProperty.call(LENS_GOGGLES, requestedLens) ? requestedLens : 'all';
+  const lens = Object.prototype.hasOwnProperty.call(LENS_CONFIG, requestedLens) ? requestedLens : 'all';
+  const lensCfg = LENS_CONFIG[lens];
   const strict = reqUrl.searchParams.get('strict') === '1';
 
   // Build normalized edge cache key
   const cacheUrl = new URL(reqUrl.origin + '/api/search');
+  cacheUrl.searchParams.set('v', CACHE_VERSION);
   cacheUrl.searchParams.set('q', rawQuery.toLowerCase());
   cacheUrl.searchParams.set('page', String(page));
   cacheUrl.searchParams.set('lens', lens);
@@ -147,13 +165,21 @@ async function handleSearch(request, env, ctx) {
     return hit;
   }
 
-  // Optionally append soft conservation context when strict mode is enabled
+  // Apply lens-specific retrieval bias and optional strict conservation context
   let effectiveQuery = rawQuery;
-  if (strict) {
-    const candidate = `${rawQuery}${STRICT_SUFFIX}`;
+  const tryAppend = (suffix) => {
+    if (!suffix) return;
+    const candidate = `${effectiveQuery}${suffix}`;
     if (candidate.length <= 400 && candidate.split(/\s+/).length <= 50) {
       effectiveQuery = candidate;
     }
+  };
+
+  if (lensCfg.hint && (!lensCfg.skipHintRegex || !lensCfg.skipHintRegex.test(rawQuery))) {
+    tryAppend(lensCfg.hint);
+  }
+  if (strict) {
+    tryAppend(STRICT_SUFFIX);
   }
 
   const braveUrl = new URL(BRAVE_WEB_ENDPOINT);
@@ -163,11 +189,8 @@ async function handleSearch(request, env, ctx) {
   braveUrl.searchParams.set('result_filter', 'web');
   braveUrl.searchParams.set('extra_snippets', 'true');
 
-  for (const goggleUrl of CORE_GOGGLES) {
+  for (const goggleUrl of lensCfg.goggles) {
     braveUrl.searchParams.append('goggles', goggleUrl);
-  }
-  if (LENS_GOGGLES[lens]) {
-    braveUrl.searchParams.append('goggles', LENS_GOGGLES[lens]);
   }
 
   let braveResp;

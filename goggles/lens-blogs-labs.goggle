@@ -31,6 +31,15 @@ https://blogs.*$boost=8
 *.wordpress.com^$boost=8
 *.blogspot.com^$boost=8
 *.substack.com^$boost=7
+*.edu^$boost=3
+*.ac.uk^$boost=3
+*.org^$boost=1
+
+! Conservation path signals (self-contained so this lens works without core-conservation)
+/conservation/$boost=5
+/conservator*$boost=5
+*/collections-care*$boost=6
+*/preventive-conservation*$boost=6
 
 ! Known active conservation & collections-care blogs
 $boost=9,site=stories.getty.edu
@@ -46,10 +55,12 @@ $boost=9,site=conservation.nma.gov.au
 $boost=9,site=blog.library.si.edu
 
 ! ============================================================================
-! Gently Downrank Generic Encyclopedias & Dictionaries
+! Gently Downrank Generic Encyclopedias & Major Reference Wikis in Blog Lens
 ! ============================================================================
 $downrank=5,site=wikipedia.org
 $downrank=5,site=en.wikipedia.org
 $downrank=5,site=britannica.com
 $downrank=6,site=merriam-webster.com
 $downrank=6,site=dictionary.com
+$downrank=3,site=conservation-wiki.com
+$downrank=3,site=cameo.mfa.org
