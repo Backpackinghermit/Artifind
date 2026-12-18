@@ -1,7 +1,13 @@
 {
   "name": "artifind",
   "main": "src/worker.js",
-  "compatibility_date": "2026-01-01",
+  "compatibility_date": "2026-12-18",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
