@@ -7,7 +7,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const SEARCH_API = '/api/search';
-  const OPENALEX_BASE = 'https://api.openalex.org/works';
+  const PAPERS_API = '/api/papers';
   const PER_PAGE = 15;
   const VALID_LENSES = new Set(['all', 'blogs', 'archaeology', 'materials']);
 
@@ -450,17 +450,12 @@ document.addEventListener('DOMContentLoaded', () => {
     listEl.innerHTML = '<div class="papers-state">Loading academic papers\u2026</div>';
     if (pagEl) pagEl.hidden = true;
 
-    const url = new URL(OPENALEX_BASE);
-    url.searchParams.set('search', query);
-    url.searchParams.set('per-page', String(PER_PAGE));
+    const url = new URL(PAPERS_API, window.location.origin);
+    url.searchParams.set('q', query);
     url.searchParams.set('page', String(papersState.page));
     url.searchParams.set('sort', papersState.sort);
-    url.searchParams.set(
-      'select',
-      'id,doi,title,publication_year,cited_by_count,open_access,primary_location,best_oa_location,authorships,abstract_inverted_index'
-    );
     if (papersState.oaOnly) {
-      url.searchParams.set('filter', 'is_oa:true');
+      url.searchParams.set('oa', '1');
     }
 
     try {
@@ -468,10 +463,10 @@ document.addEventListener('DOMContentLoaded', () => {
         signal: controller.signal,
         headers: { 'X-Requested-With': 'Artifind' },
       });
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(`OpenAlex responded with status ${response.status}`);
+        throw new Error(data.error || `OpenAlex responded with status ${response.status}`);
       }
-      const data = await response.json();
       papersState.loadedKey = requestKey;
 
       const total = (data.meta && data.meta.count) || 0;
@@ -512,7 +507,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const box = document.createElement('div');
       box.className = 'papers-state';
       const msg = document.createElement('p');
-      msg.textContent = 'Unable to reach OpenAlex right now. Please try again.';
+      msg.textContent = err.message || 'Unable to reach OpenAlex right now. Please try again.';
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'pill-link';

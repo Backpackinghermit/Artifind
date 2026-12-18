@@ -15,6 +15,10 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const BRAVE_WEB_ENDPOINT = 'https://api.search.brave.com/res/v1/web/search';
+const OPENALEX_WORKS_ENDPOINT = 'https://api.openalex.org/works';
+const OPENALEX_SELECT =
+  'id,doi,title,publication_year,cited_by_count,open_access,primary_location,best_oa_location,authorships,abstract_inverted_index';
+const VALID_PAPER_SORTS = new Set(['relevance_score:desc', 'publication_date:desc', 'cited_by_count:desc']);
 const RAW_GOGGLES_BASE = 'https://raw.githubusercontent.com/Backpackinghermit/Artifind/main/goggles';
 
 const CORE_GOGGLE = `${RAW_GOGGLES_BASE}/core-conservation.goggle`;
@@ -343,11 +347,118 @@ async function handleSearch(request, env, ctx) {
   return response;
 }
 
+async function handlePapers(request, env, ctx) {
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'GET' });
+  }
+
+  if (!isAllowedRequest(request)) {
+    return jsonResponse({ error: 'Forbidden request' }, 403);
+  }
+
+  if (env.SEARCH_RATE_LIMITER) {
+    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const { success } = await env.SEARCH_RATE_LIMITER.limit({ key: `ip:${clientIp}` });
+    if (!success) {
+      return jsonResponse(
+        { error: 'Too many searches in a short period. Please wait a minute and try again.' },
+        429,
+        { 'Retry-After': '60' }
+      );
+    }
+  }
+
+  const reqUrl = new URL(request.url);
+  const rawQuery = (reqUrl.searchParams.get('q') || '').trim();
+  if (!rawQuery) {
+    return jsonResponse({ error: 'Missing search query parameter "q".' }, 400);
+  }
+
+  if (rawQuery.length > 400 || rawQuery.split(/\s+/).length > 50) {
+    return jsonResponse({ error: 'Search query is too long (max 400 characters / 50 words).' }, 400);
+  }
+
+  const rawPage = Number.parseInt(reqUrl.searchParams.get('page') || '1', 10);
+  const page = Number.isFinite(rawPage) ? Math.min(Math.max(rawPage, 1), 100) : 1;
+  const oaOnly = reqUrl.searchParams.get('oa') === '1';
+  const requestedSort = reqUrl.searchParams.get('sort') || 'relevance_score:desc';
+  const sort = VALID_PAPER_SORTS.has(requestedSort) ? requestedSort : 'relevance_score:desc';
+
+  const cacheUrl = new URL(reqUrl.origin + '/api/papers');
+  cacheUrl.searchParams.set('v', CACHE_VERSION);
+  cacheUrl.searchParams.set('q', rawQuery.toLowerCase());
+  cacheUrl.searchParams.set('page', String(page));
+  cacheUrl.searchParams.set('oa', oaOnly ? '1' : '0');
+  cacheUrl.searchParams.set('sort', sort);
+  const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
+
+  const cache = caches.default;
+  const cachedResp = await cache.match(cacheKey);
+  if (cachedResp) {
+    const hit = new Response(cachedResp.body, cachedResp);
+    hit.headers.set('X-Artifind-Cache', 'HIT');
+    return hit;
+  }
+
+  const openAlexUrl = new URL(OPENALEX_WORKS_ENDPOINT);
+  openAlexUrl.searchParams.set('search', rawQuery);
+  openAlexUrl.searchParams.set('per-page', String(RESULTS_PER_PAGE));
+  openAlexUrl.searchParams.set('page', String(page));
+  openAlexUrl.searchParams.set('sort', sort);
+  openAlexUrl.searchParams.set('select', OPENALEX_SELECT);
+  if (oaOnly) {
+    openAlexUrl.searchParams.set('filter', 'is_oa:true');
+  }
+
+  const headers = {
+    Accept: 'application/json',
+    'User-Agent': 'Artifind/2.0 (https://artifind.org)',
+  };
+  if (env.OPENALEX_API_KEY) {
+    headers.Authorization = `Bearer ${env.OPENALEX_API_KEY}`;
+  }
+
+  let oaResp;
+  try {
+    oaResp = await fetch(openAlexUrl.toString(), { headers });
+  } catch {
+    return jsonResponse({ error: 'Unable to reach OpenAlex right now. Please try again.' }, 502);
+  }
+
+  if (!oaResp.ok) {
+    const status = oaResp.status === 429 ? 429 : 502;
+    const message =
+      oaResp.status === 429
+        ? 'OpenAlex rate limit reached. Please wait a moment and try again.'
+        : oaResp.status === 403
+          ? 'OpenAlex API key is missing, invalid, or not activated yet.'
+          : 'OpenAlex returned an error. Please try again.';
+    return jsonResponse({ error: message }, status);
+  }
+
+  const data = await oaResp.json();
+  const payload = {
+    meta: { count: (data.meta && data.meta.count) || 0 },
+    results: Array.isArray(data.results) ? data.results : [],
+  };
+
+  const response = jsonResponse(payload, 200, {
+    'Cache-Control': `public, max-age=${CACHE_TTL_SECONDS}`,
+    'X-Artifind-Cache': 'MISS',
+  });
+
+  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/search') {
       return handleSearch(request, env, ctx);
+    }
+    if (url.pathname === '/api/papers') {
+      return handlePapers(request, env, ctx);
     }
     return env.ASSETS.fetch(request);
   },

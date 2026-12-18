@@ -1,3 +1,4 @@
 # Copy this file to .dev.vars for local Cloudflare Worker testing (`npx wrangler dev`).
 # Never commit .dev.vars to Git.
 BRAVE_API_KEY=your_brave_search_api_key_here
+OPENALEX_API_KEY=your_openalex_api_key_here
