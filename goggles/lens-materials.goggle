@@ -1,0 +1,53 @@
+! name: Artifind Lens — Materials Science & Analytical Chemistry
+! description: Focus lens for pigments, polymers, adhesives, spectroscopy (XRF, FTIR, Raman), and heritage materials science references.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! Pigment, Mineral, Spectroscopy & Analytical Reference Databases
+! ============================================================================
+$boost=9,site=cameo.mfa.org
+$boost=9,site=irug.org
+$boost=9,site=rruff.info
+$boost=9,site=colourlex.com
+$boost=9,site=materialarchiv.ch
+$boost=8,site=conservationphysics.org
+$boost=8,site=padfield.org
+$boost=8,site=heritagesciencejournal.springeropen.com
+$boost=7,site=pubchem.ncbi.nlm.nih.gov
+$boost=7,site=webbook.nist.gov
+$boost=6,site=nist.gov
+$boost=7,site=mindat.org
+/pigments/*$boost=8,site=webexhibits.org
+/2571-9408/*$boost=7,site=mdpi.com
+
+! Scientific & materials publishers (moderate boost)
+$boost=4,site=tandfonline.com
+$boost=4,site=sciencedirect.com
+$boost=4,site=springer.com
+$boost=4,site=rsc.org
+$boost=4,site=acs.org
+$boost=4,site=wiley.com
+$boost=3,site=nature.com
+$boost=3,site=arxiv.org
+
+! ============================================================================
+! Materials & Analytical Method URL Patterns
+! ============================================================================
+*/spectroscop*$boost=5
+*/xrf*$boost=5
+*/ftir*$boost=5
+*/raman*$boost=5
+*/pigment*$boost=5
+*/solubility*$boost=5
+*/adhesive*$boost=4
+*/varnish*$boost=4
+*/binder*$boost=4
+*/resin*$boost=4
+*/polymer*$boost=4
+*/microscop*$boost=4
+*/degradation*$boost=4
+.pdf^$boost=2

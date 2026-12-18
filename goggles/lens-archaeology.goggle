@@ -1,0 +1,47 @@
+! name: Artifind Lens — Archaeology & Field Conservation
+! description: Focus lens for archaeological conservation, artifact documentation, heritage databases, and excavation repositories.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! Archaeological Repositories, Agencies & Journals
+! ============================================================================
+$boost=8,site=archaeologydataservice.ac.uk
+$boost=8,site=tdar.org
+$boost=8,site=opencontext.org
+$boost=8,site=finds.org.uk
+$boost=8,site=intarch.ac.uk
+$boost=8,site=antiquity.ac.uk
+$boost=7,site=archaeology.org
+$boost=7,site=saa.org
+$boost=7,site=e-a-a.org
+$boost=7,site=archaeological.org
+$boost=7,site=historicenvironment.scot
+$boost=7,site=cadw.gov.wales
+$boost=7,site=heritagedata.org
+$boost=7,site=heritagegateway.org.uk
+$boost=7,site=inrap.fr
+$boost=7,site=dainst.org
+$boost=7,site=asor.org
+$boost=7,site=exarc.net
+$boost=7,site=nauticalarch.org
+$boost=7,site=icomos.org
+/en/list/*$boost=6,site=whc.unesco.org
+/core/journals/antiquity*$boost=7,site=cambridge.org
+
+! ============================================================================
+! Archaeological URL Patterns
+! ============================================================================
+*/archaeolog*$boost=6
+*/archeolog*$boost=5
+*/excavation*$boost=5
+*/field-conservation*$boost=7
+*/artifact*$boost=4
+*/artefact*$boost=5
+*/stratigraph*$boost=4
+*/osteolog*$boost=4
+*/numismatic*$boost=4
+*/epigraph*$boost=4

@@ -1,0 +1,109 @@
+! name: Artifind — Conservation Noise & Disambiguation Filter
+! description: Removes stock-photo scrapers and social clutter, and downranks wildlife/environmental conservation, home-contractor restoration, and e-commerce noise.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! Stock Photography & Image Aggregators (Discard)
+! Note: Discards gettyimages.com without affecting getty.edu
+! ============================================================================
+$discard,site=gettyimages.com
+$discard,site=gettyimages.co.uk
+$discard,site=gettyimages.ca
+$discard,site=shutterstock.com
+$discard,site=alamy.com
+$discard,site=istockphoto.com
+$discard,site=dreamstime.com
+$discard,site=123rf.com
+$discard,site=depositphotos.com
+$discard,site=vecteezy.com
+$discard,site=freepik.com
+$discard,site=pinterest.com
+$discard,site=pinterest.co.uk
+$discard,site=pinterest.ca
+
+! ============================================================================
+! Wildlife, Ecology & Energy Conservation Collisions
+! ============================================================================
+$discard,site=worldwildlife.org
+$discard,site=nature.org
+$discard,site=conservation.org
+$discard,site=audubon.org
+$discard,site=iucn.org
+$discard,site=iucnredlist.org
+$discard,site=sierraclub.org
+$discard,site=wwf.org.uk
+$discard,site=nwf.org
+$discard,site=defenders.org
+$discard,site=wcs.org
+$discard,site=edf.org
+$discard,site=nrdc.org
+$discard,site=greenpeace.org
+$discard,site=rspb.org.uk
+$discard,site=wildlifetrusts.org
+$discard,site=birdlife.org
+$discard,site=oceana.org
+$discard,site=rainforest-alliance.org
+$downrank=8,site=fws.gov
+
+! Ecology & utility conservation URL patterns
+*/wildlife/*$downrank=6
+*/endangered-species*$downrank=6
+*/biodiversity/*$downrank=6
+*/energy-conservation*$downrank=6
+*/water-conservation*$downrank=6
+*/soil-conservation*$downrank=6
+*/marine-conservation*$downrank=6
+*/forest-conservation*$downrank=6
+
+! ============================================================================
+! Commercial Property/Disaster/Auto Restoration & Home Improvement
+! ============================================================================
+$discard,site=servpro.com
+$discard,site=servicemasterrestore.com
+$discard,site=puroclean.com
+$discard,site=belfor.com
+$discard,site=angi.com
+$discard,site=homeadvisor.com
+$discard,site=thumbtack.com
+$discard,site=yellowpages.com
+$downrank=7,site=yelp.com
+$downrank=7,site=bbb.org
+$downrank=7,site=homedepot.com
+$downrank=7,site=lowes.com
+$downrank=7,site=menards.com
+$downrank=7,site=acehardware.com
+
+*/water-damage*$downrank=6
+*/fire-damage*$downrank=6
+*/mold-remediation*$downrank=6
+*/classic-car-restoration*$downrank=6
+*/auto-restoration*$downrank=6
+
+! ============================================================================
+! Social Media, E-Commerce & Low-Signal Aggregators
+! ============================================================================
+$discard,site=tiktok.com
+$discard,site=instagram.com
+$discard,site=facebook.com
+$discard,site=x.com
+$discard,site=twitter.com
+$discard,site=temu.com
+$discard,site=shein.com
+$discard,site=aliexpress.com
+$discard,site=walmart.com
+$discard,site=target.com
+$discard,site=wayfair.com
+
+$downrank=6,site=amazon.com
+$downrank=6,site=amazon.co.uk
+$downrank=6,site=ebay.com
+$downrank=6,site=etsy.com
+$downrank=6,site=quora.com
+$downrank=6,site=chegg.com
+$downrank=6,site=coursehero.com
+$downrank=5,site=scribd.com
+$downrank=5,site=slideshare.net

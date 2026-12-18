@@ -1,0 +1,184 @@
+! name: Artifind — Core Cultural Heritage & Conservation
+! description: Re-ranks web results to prioritize cultural heritage conservation, heritage science, museum/archive labs, and small institutional conservation blogs without blocking open web discovery.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! TIER 1: Core Conservation Reference, Standards & Research Hubs ($boost=8..9)
+! ============================================================================
+$boost=9,site=conservation-wiki.com
+$boost=9,site=culturalheritage.org
+$boost=9,site=cool.culturalheritage.org
+$boost=9,site=jaic.culturalheritage.org
+$boost=9,site=getty.edu
+$boost=9,site=aata.getty.edu
+$boost=9,site=iccrom.org
+$boost=9,site=iiconservation.org
+$boost=9,site=icon.org.uk
+$boost=9,site=icom-cc.org
+$boost=9,site=cameo.mfa.org
+$boost=9,site=nedcc.org
+$boost=9,site=bcin.ca
+$boost=9,site=heritagesciencejournal.springeropen.com
+
+! Path-scoped national conservation institutes on multi-topic gov domains
+/en/conservation-institute/*$boost=9,site=canada.ca
+/fr/institut-conservation/*$boost=9,site=canada.ca
+/preservation/*$boost=8,site=loc.gov
+/preservation/*$boost=8,site=archives.gov
+/museum/*$boost=8,site=nps.gov
+/subjects/ncptt/*$boost=8,site=nps.gov
+/mci/*$boost=8,site=si.edu
+
+! Regional & international conservation associations and technical hubs
+$boost=8,site=cac-accr.ca
+$boost=8,site=aiccm.org.au
+$boost=8,site=ecco-eu.org
+$boost=8,site=connectingtocollections.org
+$boost=8,site=imagepermanenceinstitute.org
+$boost=8,site=culturalheritageimaging.org
+$boost=8,site=historicengland.org.uk
+$boost=8,site=cultureelerfgoed.nl
+$boost=8,site=sral.nl
+$boost=8,site=irug.org
+$boost=8,site=colourlex.com
+$boost=8,site=materialarchiv.ch
+$boost=8,site=conservationphysics.org
+$boost=8,site=ccaha.org
+$boost=8,site=preserveart.org
+$boost=8,site=williamstownart.org
+$boost=8,site=icom.museum
+$boost=8,site=icomos.org
+$boost=8,site=mci.si.edu
+
+! ============================================================================
+! TIER 2: Museums, Libraries, Archives, Programs & Labs ($boost=5..7)
+! ============================================================================
+! Major museum research & conservation portals
+$boost=6,site=rijksmuseum.nl
+$boost=6,site=britishmuseum.org
+$boost=6,site=metmuseum.org
+$boost=6,site=nga.gov
+$boost=6,site=vam.ac.uk
+$boost=6,site=nationalgallery.org.uk
+$boost=6,site=tate.org.uk
+$boost=6,site=harvardartmuseums.org
+$boost=6,site=artinstituteofchicago.org
+$boost=6,site=mfa.org
+$boost=6,site=clevelandart.org
+$boost=6,site=philamuseum.org
+$boost=6,site=lacma.org
+$boost=6,site=brooklynmuseum.org
+$boost=6,site=amnh.org
+$boost=6,site=fieldmuseum.org
+$boost=6,site=smb.museum
+$boost=6,site=louvre.fr
+$boost=6,site=c2rmf.fr
+$boost=6,site=museodelprado.es
+$boost=6,site=nma.gov.au
+$boost=6,site=tepapa.govt.nz
+$boost=6,site=nationalmuseum.se
+$boost=6,site=natmus.dk
+$boost=6,site=nasjonalmuseet.no
+$boost=6,site=winterthur.org
+$boost=6,site=cmog.org
+$boost=6,site=themorgan.org
+$boost=6,site=huntington.org
+$boost=6,site=folger.edu
+$boost=6,site=si.edu
+
+! Libraries, archives, digital preservation & specialist societies
+$boost=6,site=dpconline.org
+$boost=6,site=bavc.org
+$boost=6,site=spnhc.org
+$boost=6,site=clir.org
+$boost=6,site=imls.gov
+$boost=6,site=mediaarea.net
+$boost=6,site=bodleian.ox.ac.uk
+$boost=6,site=bl.uk
+$boost=6,site=nationalarchives.gov.uk
+
+! University conservation programs & institutional blogs
+$boost=7,site=artcons.udel.edu
+$boost=7,site=courtauld.ac.uk
+$boost=7,site=westdean.ac.uk
+$boost=7,site=stories.getty.edu
+$boost=7,site=blogs.loc.gov
+$boost=7,site=blogs.bl.uk
+$boost=7,site=blog.nationalarchives.gov.uk
+$boost=7,site=blog.tepapa.govt.nz
+$boost=7,site=blogs.bodleian.ox.ac.uk
+$boost=7,site=blog.britishmuseum.org
+$boost=7,site=blog.smb.museum
+$boost=7,site=conservation.nma.gov.au
+$boost=6,site=theconservationcenter.com
+$boost=6,site=padfield.org
+/conservation*$boost=7,site=ifa.nyu.edu
+/conservation*$boost=7,site=buffalostate.edu
+/conservation*$boost=7,site=queensu.ca
+/conservation*$boost=7,site=cardiff.ac.uk
+/conservation*$boost=7,site=northumbria.ac.uk
+/conservation*$boost=7,site=ucl.ac.uk
+
+! Technical pigment & conservation supply references (moderate boost)
+$boost=4,site=naturalpigments.com
+$boost=3,site=kremer-pigmente.com
+$boost=2,site=talasonline.com
+
+! ============================================================================
+! TIER 3: Open-Discovery URL & Path Signals (Catches Small Institutional Blogs)
+! ============================================================================
+! High-precision cultural heritage conservation URL slugs
+*/art-conservation*$boost=6
+*/painting-conservation*$boost=6
+*/paintings-conservation*$boost=6
+*/paper-conservation*$boost=6
+*/object-conservation*$boost=6
+*/objects-conservation*$boost=6
+*/textile-conservation*$boost=6
+*/textiles-conservation*$boost=6
+*/book-conservation*$boost=6
+*/photograph-conservation*$boost=6
+*/stone-conservation*$boost=6
+*/wood-conservation*$boost=6
+*/metal-conservation*$boost=6
+*/ceramic-conservation*$boost=6
+*/glass-conservation*$boost=6
+*/preventive-conservation*$boost=6
+*/collections-care*$boost=6
+*/conservation-lab*$boost=6
+*/conservation-blog*$boost=6
+*/conservation-notes*$boost=6
+*/conservation-treatment*$boost=6
+*/heritage-science*$boost=6
+*/cultural-heritage*$boost=5
+
+! Broader conservation, museum & archive URL path segments
+/conservation/$boost=4
+/conservator*$boost=4
+/preservation/$boost=3
+/curatorial/$boost=3
+/archaeolog*$boost=3
+/pigment*$boost=3
+/collections/$boost=2
+/archives/$boost=2
+
+! ============================================================================
+! TIER 4: Institutional & Scholarly TLDs
+! ============================================================================
+*.museum^$boost=5
+*.edu^$boost=3
+*.ac.uk^$boost=3
+*.edu.au^$boost=3
+*.ac.nz^$boost=3
+*.ac.jp^$boost=3
+*.gov^$boost=2
+*.gov.uk^$boost=2
+*.gc.ca^$boost=2
+*.govt.nz^$boost=2
+*.gov.au^$boost=2
+*.gouv.fr^$boost=2
+*.org^$boost=1

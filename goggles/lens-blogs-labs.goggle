@@ -1,0 +1,48 @@
+! name: Artifind Lens — Institutional Blogs & Conservation Labs
+! description: Focus lens that elevates museum/library/archive blogs, university labs, and independent conservator treatment notes above generic encyclopedias.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! Boost Blog, Lab Note & Treatment Writeup URL Patterns
+! ============================================================================
+/blog/$boost=5
+/blogs/$boost=5
+*/blog/*$boost=4
+*/blogs/*$boost=4
+*/stories/*$boost=3
+*/behind-the-scenes*$boost=4
+*/lab-notes*$boost=5
+*/treatment*$boost=4
+*/case-stud*$boost=4
+*/conservation-blog*$boost=7
+*/conservation-lab*$boost=7
+
+! Museum TLD & common independent/small-institution blog hosts
+*.museum^$boost=6
+*.wordpress.com^$boost=4
+*.blogspot.com^$boost=3
+*.substack.com^$boost=3
+
+! Known active conservation & collections-care blogs
+$boost=7,site=stories.getty.edu
+$boost=7,site=blogs.loc.gov
+$boost=7,site=blogs.bl.uk
+$boost=7,site=blog.nationalarchives.gov.uk
+$boost=7,site=blog.tepapa.govt.nz
+$boost=7,site=blogs.bodleian.ox.ac.uk
+$boost=7,site=blog.britishmuseum.org
+$boost=7,site=blog.smb.museum
+$boost=7,site=conservation.nma.gov.au
+
+! ============================================================================
+! Gently Downrank Generic Encyclopedias & Dictionaries
+! ============================================================================
+$downrank=4,site=wikipedia.org
+$downrank=4,site=en.wikipedia.org
+$downrank=4,site=britannica.com
+$downrank=5,site=merriam-webster.com
+$downrank=5,site=dictionary.com
