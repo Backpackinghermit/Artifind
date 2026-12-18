@@ -11,6 +11,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const PER_PAGE = 15;
   const VALID_LENSES = new Set(['all', 'blogs', 'archaeology', 'materials']);
 
+  const safeHttpUrl = (raw) => {
+    if (!raw || typeof raw !== 'string') return '';
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+    } catch {
+      return '';
+    }
+  };
+
   // Theme toggle
   const themeBtn = document.getElementById('themeToggle');
   if (themeBtn) {
@@ -78,14 +88,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const sourceRow = document.createElement('div');
     sourceRow.className = 'web-source';
 
-    if (item.favicon) {
+    const safeFavicon = safeHttpUrl(item.favicon);
+    if (safeFavicon) {
       const img = document.createElement('img');
       img.className = 'web-favicon';
-      img.src = item.favicon;
+      img.src = safeFavicon;
       img.alt = '';
       img.width = 16;
       img.height = 16;
       img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
       img.addEventListener('error', () => {
         img.hidden = true;
       });
@@ -122,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const h3 = document.createElement('h3');
     h3.className = 'web-title';
     const link = document.createElement('a');
-    link.href = item.url || '#';
+    link.href = safeHttpUrl(item.url) || '#';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = item.title || 'Untitled result';
@@ -207,7 +219,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (webState.strict) url.searchParams.set('strict', '1');
 
     try {
-      const response = await fetch(url.toString(), { signal: controller.signal });
+      const response = await fetch(url.toString(), {
+        signal: controller.signal,
+        headers: { 'X-Requested-With': 'Artifind' },
+      });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(data.error || `Search responded with status ${response.status}`);
@@ -314,9 +329,9 @@ document.addEventListener('DOMContentLoaded', () => {
     article.className = 'paper-card';
 
     const titleUrl =
-      work.doi ||
-      (work.primary_location && work.primary_location.landing_page_url) ||
-      work.id ||
+      safeHttpUrl(work.doi) ||
+      safeHttpUrl(work.primary_location && work.primary_location.landing_page_url) ||
+      safeHttpUrl(work.id) ||
       '#';
 
     const h3 = document.createElement('h3');
@@ -370,8 +385,8 @@ document.addEventListener('DOMContentLoaded', () => {
     footer.className = 'paper-footer';
 
     const pdfUrl =
-      (work.best_oa_location && work.best_oa_location.pdf_url) ||
-      (work.open_access && work.open_access.oa_url);
+      safeHttpUrl(work.best_oa_location && work.best_oa_location.pdf_url) ||
+      safeHttpUrl(work.open_access && work.open_access.oa_url);
     const isOa = Boolean(work.open_access && work.open_access.is_oa && pdfUrl);
 
     if (isOa) {
@@ -394,13 +409,14 @@ document.addEventListener('DOMContentLoaded', () => {
       footer.appendChild(cites);
     }
 
-    if (work.doi) {
+    const safeDoi = safeHttpUrl(work.doi);
+    if (safeDoi) {
       const doiLink = document.createElement('a');
       doiLink.className = 'paper-link';
-      doiLink.href = work.doi;
+      doiLink.href = safeDoi;
       doiLink.target = '_blank';
       doiLink.rel = 'noopener noreferrer';
-      doiLink.textContent = work.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, 'DOI: ');
+      doiLink.textContent = safeDoi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, 'DOI: ');
       footer.appendChild(doiLink);
     }
 
@@ -448,7 +464,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const response = await fetch(url.toString(), { signal: controller.signal });
+      const response = await fetch(url.toString(), {
+        signal: controller.signal,
+        headers: { 'X-Requested-With': 'Artifind' },
+      });
       if (!response.ok) {
         throw new Error(`OpenAlex responded with status ${response.status}`);
       }

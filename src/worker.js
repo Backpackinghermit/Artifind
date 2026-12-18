@@ -3,7 +3,16 @@
  *
  * Exposes GET /api/search?q=...&page=1&lens=all|blogs|archaeology|materials&strict=0|1
  * Static files in /public are served directly by Cloudflare Static Assets.
+ *
+ * Security & Cost Controls:
+ *  - Per-IP Worker Rate Limiting binding (SEARCH_RATE_LIMITER: 20 req / 60s)
+ *  - Global atomic daily Brave API cap via SQLite Durable Object (DAILY_QUOTA: 150 uncached calls / UTC day)
+ *  - Same-origin + X-Requested-With check (blocks bare scripts & third-party cross-site fetches)
+ *  - 6-hour edge cache (cached queries do not count toward daily quota)
+ *  - Strict http/https URL sanitization and HTML entity stripping
  */
+
+import { DurableObject } from 'cloudflare:workers';
 
 const BRAVE_WEB_ENDPOINT = 'https://api.search.brave.com/res/v1/web/search';
 const RAW_GOGGLES_BASE = 'https://raw.githubusercontent.com/Backpackinghermit/Artifind/main/goggles';
@@ -36,27 +45,84 @@ const LENS_CONFIG = {
 };
 
 const STRICT_SUFFIX = ' (conservation OR heritage OR museum OR archival)';
-const CACHE_VERSION = '2';
+const CACHE_VERSION = '3';
 const RESULTS_PER_PAGE = 15;
 const MAX_PAGE = 10; // Brave Search offset supports 0..9
 const CACHE_TTL_SECONDS = 60 * 60 * 6; // 6 hours
+const DAILY_QUOTA_LIMIT = 150; // Hard global cap on uncached Brave API calls per UTC day
 
-const ALLOWED_HOST_SUFFIXES = ['artifind.org', '.workers.dev'];
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+const ALLOWED_EXACT_HOSTS = new Set(['artifind.org', 'www.artifind.org', 'localhost', '127.0.0.1']);
 
-function isAllowedOrigin(request) {
-  const origin = request.headers.get('Origin') || request.headers.get('Referer');
-  if (!origin) return true; // Same-origin navigations or direct requests
+export class DailyQuota extends DurableObject {
+  async consume(limit) {
+    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+    const state = (await this.ctx.storage.get('state')) || { day: today, count: 0 };
+    const count = state.day === today ? state.count : 0;
 
-  try {
-    const reqHost = new URL(request.url).hostname;
-    const originHost = new URL(origin).hostname;
-    if (originHost === reqHost || LOCAL_HOSTS.has(originHost)) return true;
-    return ALLOWED_HOST_SUFFIXES.some(
-      (suffix) => originHost === suffix || originHost.endsWith(suffix.startsWith('.') ? suffix : `.${suffix}`)
-    );
-  } catch {
+    if (count >= limit) {
+      return { allowed: false, count, limit };
+    }
+
+    const next = count + 1;
+    await this.ctx.storage.put('state', { day: today, count: next });
+    return { allowed: true, count: next, limit };
+  }
+}
+
+function isAllowedHost(host, reqHost) {
+  return host === reqHost || ALLOWED_EXACT_HOSTS.has(host);
+}
+
+function isAllowedRequest(request) {
+  // Require the custom header set by public/app.js (triggers CORS preflight on cross-site browser requests)
+  if (request.headers.get('X-Requested-With') !== 'Artifind') {
     return false;
+  }
+
+  // Block explicit cross-site browser requests immediately
+  const fetchSite = request.headers.get('Sec-Fetch-Site');
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'same-site' && fetchSite !== 'none') {
+    return false;
+  }
+
+  const reqHost = new URL(request.url).hostname;
+  const origin = request.headers.get('Origin');
+  const referer = request.headers.get('Referer');
+
+  if (origin) {
+    try {
+      if (!isAllowedHost(new URL(origin).hostname, reqHost)) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  if (referer) {
+    try {
+      if (!isAllowedHost(new URL(referer).hostname, reqHost)) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  // Require at least one browser same-origin signal (Origin, Referer, or Sec-Fetch-Site: same-origin)
+  if (!origin && !referer && fetchSite !== 'same-origin') {
+    return false;
+  }
+
+  return true;
+}
+
+function safeHttpUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+    return '';
+  } catch {
+    return '';
   }
 }
 
@@ -75,17 +141,24 @@ function decodeHtmlEntities(str) {
 }
 
 function formatResult(item) {
+  const safeUrl = safeHttpUrl(item.url) || '#';
+  const safeFavicon = safeHttpUrl(
+    (item.profile && item.profile.img) || (item.meta_url && item.meta_url.favicon) || ''
+  );
+
   let hostname = '';
   let displayPath = '';
-  try {
-    const parsed = new URL(item.url);
-    hostname = parsed.hostname.replace(/^www\./, '');
-    displayPath = parsed.pathname === '/' ? '' : parsed.pathname;
-    if (displayPath.length > 52) {
-      displayPath = `${displayPath.slice(0, 52)}\u2026`;
+  if (safeUrl !== '#') {
+    try {
+      const parsed = new URL(safeUrl);
+      hostname = parsed.hostname.replace(/^www\./, '');
+      displayPath = parsed.pathname === '/' ? '' : parsed.pathname;
+      if (displayPath.length > 52) {
+        displayPath = `${displayPath.slice(0, 52)}\u2026`;
+      }
+    } catch {
+      hostname = '';
     }
-  } catch {
-    hostname = item.url || '';
   }
 
   const extraSnippets = Array.isArray(item.extra_snippets)
@@ -94,14 +167,14 @@ function formatResult(item) {
 
   return {
     title: decodeHtmlEntities(item.title || 'Untitled result'),
-    url: item.url || '#',
+    url: safeUrl,
     hostname,
     displayPath,
-    favicon: (item.profile && item.profile.img) || (item.meta_url && item.meta_url.favicon) || '',
-    siteName: (item.profile && item.profile.name) || hostname,
+    favicon: safeFavicon,
+    siteName: decodeHtmlEntities((item.profile && item.profile.name) || hostname),
     description: decodeHtmlEntities(item.description || ''),
     extraSnippets,
-    age: item.age || item.page_age || '',
+    age: decodeHtmlEntities(item.age || item.page_age || ''),
   };
 }
 
@@ -111,6 +184,8 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Robots-Tag': 'noindex, nofollow',
       ...extraHeaders,
     },
   });
@@ -121,8 +196,21 @@ async function handleSearch(request, env, ctx) {
     return jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'GET' });
   }
 
-  if (!isAllowedOrigin(request)) {
-    return jsonResponse({ error: 'Forbidden origin' }, 403);
+  if (!isAllowedRequest(request)) {
+    return jsonResponse({ error: 'Forbidden request' }, 403);
+  }
+
+  // Per-IP Worker rate limiting (protects both artifind.org and *.workers.dev)
+  if (env.SEARCH_RATE_LIMITER) {
+    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const { success } = await env.SEARCH_RATE_LIMITER.limit({ key: `ip:${clientIp}` });
+    if (!success) {
+      return jsonResponse(
+        { error: 'Too many searches in a short period. Please wait a minute and try again.' },
+        429,
+        { 'Retry-After': '60' }
+      );
+    }
   }
 
   if (!env.BRAVE_API_KEY) {
@@ -163,6 +251,21 @@ async function handleSearch(request, env, ctx) {
     const hit = new Response(cachedResp.body, cachedResp);
     hit.headers.set('X-Artifind-Cache', 'HIT');
     return hit;
+  }
+
+  // Enforce global daily cap on uncached Brave API calls (cost circuit breaker)
+  if (env.DAILY_QUOTA) {
+    const quotaStub = env.DAILY_QUOTA.get(env.DAILY_QUOTA.idFromName('global'));
+    const quota = await quotaStub.consume(DAILY_QUOTA_LIMIT);
+    if (!quota.allowed) {
+      return jsonResponse(
+        {
+          error:
+            'Artifind has reached its daily web search budget to protect against automated traffic. Please try again tomorrow (UTC) or use the Academic Papers tab.',
+        },
+        503
+      );
+    }
   }
 
   // Apply lens-specific retrieval bias and optional strict conservation context
