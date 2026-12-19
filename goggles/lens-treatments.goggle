@@ -1,0 +1,54 @@
+! name: Artifind Lens — Conservation Treatments & Bench Notes
+! description: Focus lens for hands-on conservation treatments, postprints, case studies, cleaning, consolidation, inpainting, and stabilization procedures.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! Treatment Reference Hubs, Postprints & Technical Notes ($boost=8..9)
+! ============================================================================
+$boost=9,site=conservation-wiki.com
+$boost=9,site=cool.culturalheritage.org
+$boost=9,site=resources.culturalheritage.org
+$boost=9,site=jaic.culturalheritage.org
+$boost=8,site=culturalheritage.org
+$boost=8,site=nedcc.org
+$boost=8,site=cac-accr.ca
+$boost=8,site=aiccm.org.au
+$boost=8,site=icon.org.uk
+$boost=8,site=iiconservation.org
+$boost=8,site=iccrom.org
+$boost=8,site=icom-cc.org
+$boost=8,site=sral.nl
+$boost=8,site=ccaha.org
+$boost=8,site=preserveart.org
+$boost=8,site=theconservationcenter.com
+$boost=8,site=williamstownart.org
+$boost=8,site=mci.si.edu
+/en/conservation-institute/*$boost=9,site=canada.ca
+/fr/institut-conservation/*$boost=9,site=canada.ca
+/preservation/*$boost=8,site=loc.gov
+/museum/*$boost=8,site=nps.gov
+/subjects/ncptt/*$boost=8,site=nps.gov
+
+! ============================================================================
+! Treatment, Postprint & Case-Study URL Patterns ($boost=5..9)
+! ============================================================================
+*/conservation-treatment*$boost=9
+*/treatment*$boost=8
+*/postprints*$boost=8
+*/case-stud*$boost=7
+*/consolidation*$boost=7
+*/inpainting*$boost=8
+*/retouching*$boost=8
+*/varnish-removal*$boost=8
+*/humidification*$boost=7
+*/stabilization*$boost=7
+*/desalination*$boost=7
+*/cleaning*$boost=6
+*/lining*$boost=6
+*/repair*$boost=5
+*/bench-notes*$boost=7
+*/wiki/*$boost=4

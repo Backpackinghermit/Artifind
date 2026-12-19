@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const SEARCH_API = '/api/search';
   const PAPERS_API = '/api/papers';
   const PER_PAGE = 15;
-  const VALID_LENSES = new Set(['all', 'blogs', 'archaeology', 'materials']);
+  const VALID_LENSES = new Set(['all', 'blogs', 'treatments', 'fine-art', 'archaeology', 'materials']);
 
   const safeHttpUrl = (raw) => {
     if (!raw || typeof raw !== 'string') return '';
@@ -230,14 +230,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
       webState.loadedKey = requestKey;
       const results = Array.isArray(data.results) ? data.results : [];
-      const lensLabel =
-        webState.lens === 'blogs'
-          ? 'Blogs & Labs lens'
-          : webState.lens === 'archaeology'
-            ? 'Archaeology lens'
-            : webState.lens === 'materials'
-              ? 'Materials Science lens'
-              : 'All conservation sources';
+      const lensLabels = {
+        all: 'All conservation sources',
+        blogs: 'Blogs & Labs lens',
+        treatments: 'Treatments lens',
+        'fine-art': 'Fine Art lens',
+        archaeology: 'Archaeology lens',
+        materials: 'Materials Science lens',
+      };
+      const lensLabel = lensLabels[webState.lens] || lensLabels.all;
 
       countEl.textContent =
         results.length > 0

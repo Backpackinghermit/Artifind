@@ -1,0 +1,62 @@
+! name: Artifind Lens — Fine Art Conservation & Technical Art History
+! description: Focus lens for fine art conservation—paintings, sculpture, works on paper, frames, and technical art history from major art museums and research institutes.
+! public: true
+! author: Sean Billups
+! homepage: https://artifind.org
+! issues: https://github.com/Backpackinghermit/Artifind/issues
+! license: MIT
+
+! ============================================================================
+! Art Museums, Technical Bulletins & Fine Art Conservation Centers ($boost=7..9)
+! ============================================================================
+$boost=9,site=nationalgallery.org.uk
+$boost=9,site=getty.edu
+$boost=9,site=rijksmuseum.nl
+$boost=9,site=metmuseum.org
+$boost=9,site=nga.gov
+$boost=9,site=tate.org.uk
+$boost=9,site=courtauld.ac.uk
+$boost=9,site=c2rmf.fr
+$boost=9,site=sral.nl
+$boost=8,site=vam.ac.uk
+$boost=8,site=mfa.org
+$boost=8,site=harvardartmuseums.org
+$boost=8,site=artinstituteofchicago.org
+$boost=8,site=clevelandart.org
+$boost=8,site=philamuseum.org
+$boost=8,site=lacma.org
+$boost=8,site=brooklynmuseum.org
+$boost=8,site=louvre.fr
+$boost=8,site=museodelprado.es
+$boost=8,site=smb.museum
+$boost=8,site=themorgan.org
+$boost=8,site=huntington.org
+$boost=8,site=winterthur.org
+$boost=8,site=artcons.udel.edu
+$boost=8,site=ifa.nyu.edu
+$boost=8,site=colourlex.com
+$boost=7,site=nationalmuseum.se
+$boost=7,site=nasjonalmuseet.no
+$boost=7,site=cmog.org
+$boost=7,site=theconservationcenter.com
+$boost=7,site=williamstownart.org
+$boost=7,site=preserveart.org
+
+! ============================================================================
+! Fine Art Conservation & Technical Art History URL Patterns ($boost=5..9)
+! ============================================================================
+*/painting-conservation*$boost=9
+*/paintings-conservation*$boost=9
+*/art-conservation*$boost=9
+*/technical-bulletin*$boost=9
+*/easel-painting*$boost=8
+*/sculpture-conservation*$boost=8
+*/paper-conservation*$boost=8
+*/frame-conservation*$boost=8
+*/technical-art-history*$boost=8
+*/fine-art*$boost=6
+*/old-master*$boost=6
+*/canvas*$boost=5
+*/panel-painting*$boost=8
+*/mural-conservation*$boost=8
+*/fresco*$boost=6

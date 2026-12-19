@@ -36,6 +36,8 @@ CORE_GOGGLES = [
 LENS_MAP = {
     "all": None,
     "blogs": f"{RAW_BASE}/lens-blogs-labs.goggle",
+    "treatments": f"{RAW_BASE}/lens-treatments.goggle",
+    "fine-art": f"{RAW_BASE}/lens-fine-art.goggle",
     "archaeology": f"{RAW_BASE}/lens-archaeology.goggle",
     "materials": f"{RAW_BASE}/lens-materials.goggle",
 }

@@ -46,6 +46,16 @@ const LENS_CONFIG = {
     hint: ' (spectroscopy OR analysis OR chemistry OR polymer OR solubility OR pigment)',
     skipHintRegex: /\b(spectroscop\w*|xrf|ftir|raman|chemistr\w*|polymer\w*)\b/i,
   },
+  treatments: {
+    goggles: [CORE_GOGGLE, NOISE_GOGGLE, `${RAW_GOGGLES_BASE}/lens-treatments.goggle`],
+    hint: ' (treatment OR "case study" OR cleaning OR consolidation OR repair OR stabilization)',
+    skipHintRegex: /\b(treatment\w*|repair\w*|cleaning|consolidation|inpainting|retouching|lining|stabilization)\b/i,
+  },
+  'fine-art': {
+    goggles: [CORE_GOGGLE, NOISE_GOGGLE, `${RAW_GOGGLES_BASE}/lens-fine-art.goggle`],
+    hint: ' (painting OR sculpture OR "fine art" OR canvas OR artwork OR "works on paper")',
+    skipHintRegex: /\b(painting\w*|sculpture\w*|canvas|fine art|artwork\w*|mural\w*|fresco\w*)\b/i,
+  },
 };
 
 const STRICT_SUFFIX = ' (conservation OR heritage OR museum OR archival)';
