@@ -731,4 +731,129 @@ document.addEventListener('DOMContentLoaded', () => {
       active.blur();
     }
   });
+
+  // PWA Service Worker & Unobtrusive "Add to Home Screen" Install Prompt
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  const installToast = document.getElementById('installToast');
+  const installToastAction = document.getElementById('installToastAction');
+  const installToastClose = document.getElementById('installToastClose');
+  const installIosHint = document.getElementById('installIosHint');
+  const installTopBtn = document.getElementById('installTopBtn');
+
+  if (installToast && installTopBtn) {
+    const DISMISS_KEY = 'artifind-install-dismissed';
+    const INSTALLED_KEY = 'artifind-pwa-installed';
+
+    let deferredPrompt = null;
+    let isInstalled =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true ||
+      localStorage.getItem(INSTALLED_KEY) === '1';
+
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIosSafari = isIos && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+
+    const hideAllInstallUi = () => {
+      installToast.hidden = true;
+      installTopBtn.hidden = true;
+      if (installIosHint) installIosHint.hidden = true;
+    };
+
+    const showInstallUi = () => {
+      if (isInstalled) {
+        hideAllInstallUi();
+        return;
+      }
+      const dismissed = localStorage.getItem(DISMISS_KEY) === '1';
+      if (dismissed) {
+        installToast.hidden = true;
+        installTopBtn.hidden = false;
+      } else {
+        installTopBtn.hidden = true;
+        installToast.hidden = false;
+      }
+    };
+
+    const dismissToast = () => {
+      localStorage.setItem(DISMISS_KEY, '1');
+      installToast.hidden = true;
+      if (installIosHint) installIosHint.hidden = true;
+      if (!isInstalled && (deferredPrompt || isIosSafari)) {
+        installTopBtn.hidden = false;
+      }
+    };
+
+    const triggerInstall = async () => {
+      if (deferredPrompt) {
+        const promptEvent = deferredPrompt;
+        deferredPrompt = null;
+        try {
+          await promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          if (outcome === 'accepted') {
+            isInstalled = true;
+            localStorage.setItem(INSTALLED_KEY, '1');
+            hideAllInstallUi();
+          } else {
+            dismissToast();
+          }
+        } catch {
+          dismissToast();
+        }
+        return;
+      }
+
+      if (isIosSafari && installIosHint) {
+        installToast.hidden = false;
+        installIosHint.hidden = false;
+      }
+    };
+
+    if (installToastAction) installToastAction.addEventListener('click', triggerInstall);
+    installTopBtn.addEventListener('click', triggerInstall);
+    if (installToastClose) installToastClose.addEventListener('click', dismissToast);
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredPrompt = event;
+      if (isInstalled) {
+        hideAllInstallUi();
+        return;
+      }
+      // Slight delay on first visit so the toast feels calm and unobtrusive
+      const delay = localStorage.getItem(DISMISS_KEY) === '1' ? 0 : 1200;
+      window.setTimeout(showInstallUi, delay);
+    });
+
+    window.addEventListener('appinstalled', () => {
+      isInstalled = true;
+      deferredPrompt = null;
+      localStorage.setItem(INSTALLED_KEY, '1');
+      hideAllInstallUi();
+    });
+
+    // Check installed related apps on supporting Chromium browsers
+    if (!isInstalled && typeof navigator.getInstalledRelatedApps === 'function') {
+      navigator
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            isInstalled = true;
+            localStorage.setItem(INSTALLED_KEY, '1');
+            hideAllInstallUi();
+          }
+        })
+        .catch(() => {});
+    }
+
+    // iOS Safari has no beforeinstallprompt event; show the prompt directly
+    if (isIosSafari && !isInstalled) {
+      const delay = localStorage.getItem(DISMISS_KEY) === '1' ? 0 : 1200;
+      window.setTimeout(showInstallUi, delay);
+    }
+  }
 });

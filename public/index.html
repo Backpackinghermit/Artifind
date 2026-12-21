@@ -9,6 +9,11 @@
       content="A focused search engine for cultural heritage preservation, conservation literature, and heritage science."
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./images/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#1d5b56" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Artifind" />
     <link
       rel="search"
       type="application/opensearchdescription+xml"
@@ -59,6 +64,12 @@
         </div>
 
         <nav class="nav-group" aria-label="Primary">
+          <button type="button" id="installTopBtn" class="nav-install-btn" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Add shortcut</span>
+          </button>
           <button type="button" class="nav-link" data-open-sources>Sources</button>
           <a href="./about.html" class="nav-link">About</a>
           <a href="https://www.buymeacoffee.com/seanbillups" class="nav-link" target="_blank" rel="noopener noreferrer">Support</a>
@@ -277,5 +288,24 @@
         </div>
       </div>
     </dialog>
+
+    <aside id="installToast" class="install-toast" role="dialog" aria-label="Add Artifind shortcut" hidden>
+      <div class="install-toast-main">
+        <img src="./favicon.svg" alt="" width="24" height="24" class="install-toast-icon" />
+        <div class="install-toast-copy">
+          <span class="install-toast-title">Add to Home Screen</span>
+          <span class="install-toast-sub">Quick shortcut to Artifind</span>
+        </div>
+        <button type="button" id="installToastAction" class="install-toast-btn">Add</button>
+        <button type="button" id="installToastClose" class="install-toast-close" aria-label="Dismiss shortcut prompt">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p id="installIosHint" class="install-ios-hint" hidden>
+        In Safari, tap <strong>Share</strong> then <strong>Add to Home Screen</strong>.
+      </p>
+    </aside>
   </body>
 </html>

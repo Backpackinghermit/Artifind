@@ -974,8 +974,148 @@ button {
   text-underline-offset: 3px;
 }
 
+/* Topbar Install Shortcut Button */
+.nav-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.28rem 0.68rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.nav-install-btn[hidden] {
+  display: none;
+}
+
+.nav-install-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Corner Install Shortcut Popup */
+.install-toast {
+  position: fixed;
+  right: 1.15rem;
+  bottom: 1.15rem;
+  z-index: 40;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.7rem 0.6rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgba(28, 30, 33, 0.14);
+}
+
+.install-toast[hidden] {
+  display: none;
+}
+
+.install-toast-main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.install-toast-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.install-toast-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  margin-right: 0.25rem;
+}
+
+.install-toast-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.install-toast-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.install-toast-btn {
+  padding: 0.3rem 0.72rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.install-toast-btn:hover {
+  background: var(--accent-hover);
+}
+
+:root[data-theme="dark"] .install-toast-btn {
+  color: #131a1a;
+}
+
+.install-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.install-toast-close:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.install-ios-hint {
+  margin: 0.55rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.install-ios-hint[hidden] {
+  display: none;
+}
+
 /* Responsive */
 @media (max-width: 700px) {
+  .install-toast {
+    left: 1rem;
+    right: 1rem;
+    bottom: 0.9rem;
+    max-width: none;
+  }
+
+  .install-toast-copy {
+    flex: 1;
+  }
+
   .mode-results .topbar-inner {
     flex-wrap: wrap;
     row-gap: 0.65rem;
