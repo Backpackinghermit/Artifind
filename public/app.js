@@ -678,6 +678,51 @@ document.addEventListener('DOMContentLoaded', () => {
     setActiveTab(initialTab, false);
   }
 
+  // Rotate suggested example searches on the home screen (each visit + every 3 minutes)
+  const EXAMPLE_SEARCHES = [
+    { label: 'Paraloid B-72', query: 'Paraloid B-72 solubility' },
+    { label: 'XRF pigment analysis', query: 'XRF pigment analysis' },
+    { label: 'Iron gall ink', query: 'iron gall ink conservation' },
+    { label: 'Parchment humidity', query: 'parchment relative humidity' },
+    { label: 'BEVA 371 lining', query: 'BEVA 371 lining paintings' },
+    { label: 'Wheat starch paste', query: 'wheat starch paste paper repair' },
+    { label: 'Bronze disease', query: 'bronze disease treatment' },
+    { label: 'Waterlogged wood PEG', query: 'waterlogged wood PEG conservation' },
+    { label: 'Smalt discoloration', query: 'smalt discoloration blue pigment' },
+    { label: 'FTIR paint binders', query: 'FTIR binder identification oil paint' },
+    { label: 'Cellulose nitrate', query: 'cellulose nitrate deterioration storage' },
+    { label: 'Varnish yellowing', query: 'natural resin varnish yellowing' },
+    { label: 'Ceramic desalination', query: 'desalination archaeological ceramics' },
+    { label: 'Textile humidification', query: 'textile conservation humidification' },
+    { label: 'Lead white pigment', query: 'lead white pigment degradation' },
+    { label: 'Silica gel microclimate', query: 'silica gel display case microclimate' },
+  ];
+
+  const exampleChips = document.querySelectorAll('.examples .example-chip');
+  if (isSearchPage && !query && exampleChips.length > 0) {
+    const renderRandomExamples = () => {
+      const pool = EXAMPLE_SEARCHES.slice();
+      for (let i = pool.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      exampleChips.forEach((chip, idx) => {
+        const item = pool[idx];
+        if (!item) return;
+        const nextHref = `./?q=${encodeURIComponent(item.query).replace(/%20/g, '+')}`;
+        chip.setAttribute('href', nextHref);
+        chip.textContent = item.label;
+      });
+    };
+
+    renderRandomExamples();
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        renderRandomExamples();
+      }
+    }, 3 * 60 * 1000);
+  }
+
   // Wire up all search forms (home + topbar)
   document.querySelectorAll('.search-form').forEach((form) => {
     const input = form.querySelector('.search-input');
