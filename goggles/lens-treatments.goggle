@@ -34,21 +34,21 @@ $boost=8,site=mci.si.edu
 /subjects/ncptt/*$boost=8,site=nps.gov
 
 ! ============================================================================
-! Treatment, Postprint & Case-Study URL Patterns ($boost=5..9)
+! Treatment, Postprint & Case-Study URL Patterns
+! Keep generic words (treatment/cleaning/repair) modest to avoid medical/home noise
 ! ============================================================================
 */conservation-treatment*$boost=9
-*/treatment*$boost=8
 */postprints*$boost=8
-*/case-stud*$boost=7
-*/consolidation*$boost=7
 */inpainting*$boost=8
 */retouching*$boost=8
 */varnish-removal*$boost=8
+*/case-stud*$boost=6
+*/consolidation*$boost=7
 */humidification*$boost=7
 */stabilization*$boost=7
 */desalination*$boost=7
-*/cleaning*$boost=6
-*/lining*$boost=6
-*/repair*$boost=5
 */bench-notes*$boost=7
-*/wiki/*$boost=4
+*/lining*$boost=5
+*/treatment*$boost=4
+*/cleaning*$boost=3
+*/repair*$boost=3

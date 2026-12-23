@@ -59,27 +59,50 @@ const LENS_CONFIG = {
 };
 
 const STRICT_SUFFIX = ' (conservation OR heritage OR museum OR archival)';
-const CACHE_VERSION = '3';
+const CACHE_VERSION = '4';
 const RESULTS_PER_PAGE = 15;
 const MAX_PAGE = 10; // Brave Search offset supports 0..9
 const CACHE_TTL_SECONDS = 60 * 60 * 6; // 6 hours
 const DAILY_QUOTA_LIMIT = 150; // Hard global cap on uncached Brave API calls per UTC day
+const DAILY_IP_QUOTA_LIMIT = 40; // Per-IP daily cap so one noisy client cannot exhaust global quota
 
 const ALLOWED_EXACT_HOSTS = new Set(['artifind.org', 'www.artifind.org', 'localhost', '127.0.0.1']);
 
 export class DailyQuota extends DurableObject {
-  async consume(limit) {
+  async _loadTodayState() {
     const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
-    const state = (await this.ctx.storage.get('state')) || { day: today, count: 0 };
-    const count = state.day === today ? state.count : 0;
+    const raw = await this.ctx.storage.get('state');
+    if (raw && raw.day === today) {
+      return { day: today, count: raw.count || 0, byIp: raw.byIp || {} };
+    }
+    return { day: today, count: 0, byIp: {} };
+  }
 
-    if (count >= limit) {
-      return { allowed: false, count, limit };
+  async consume(globalLimit, ip, ipLimit) {
+    const state = await this._loadTodayState();
+    const ipKey = ip || 'unknown';
+    const ipCount = state.byIp[ipKey] || 0;
+
+    if (ipLimit && ipCount >= ipLimit) {
+      return { allowed: false, reason: 'ip', count: state.count, ipCount };
     }
 
-    const next = count + 1;
-    await this.ctx.storage.put('state', { day: today, count: next });
-    return { allowed: true, count: next, limit };
+    if (state.count >= globalLimit) {
+      return { allowed: false, reason: 'global', count: state.count, ipCount };
+    }
+
+    state.count += 1;
+    state.byIp[ipKey] = ipCount + 1;
+    await this.ctx.storage.put('state', state);
+    return { allowed: true, reason: null, count: state.count, ipCount: state.byIp[ipKey] };
+  }
+
+  async refund(ip) {
+    const state = await this._loadTodayState();
+    const ipKey = ip || 'unknown';
+    if (state.count > 0) state.count -= 1;
+    if (state.byIp[ipKey] > 0) state.byIp[ipKey] -= 1;
+    await this.ctx.storage.put('state', state);
   }
 }
 
@@ -214,9 +237,10 @@ async function handleSearch(request, env, ctx) {
     return jsonResponse({ error: 'Forbidden request' }, 403);
   }
 
+  const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+
   // Per-IP Worker rate limiting (protects both artifind.org and *.workers.dev)
   if (env.SEARCH_RATE_LIMITER) {
-    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
     const { success } = await env.SEARCH_RATE_LIMITER.limit({ key: `ip:${clientIp}` });
     if (!success) {
       return jsonResponse(
@@ -267,11 +291,22 @@ async function handleSearch(request, env, ctx) {
     return hit;
   }
 
-  // Enforce global daily cap on uncached Brave API calls (cost circuit breaker)
+  // Enforce per-IP and global daily caps on uncached Brave API calls (cost circuit breaker)
+  let quotaStub = null;
+  let quotaConsumed = false;
   if (env.DAILY_QUOTA) {
-    const quotaStub = env.DAILY_QUOTA.get(env.DAILY_QUOTA.idFromName('global'));
-    const quota = await quotaStub.consume(DAILY_QUOTA_LIMIT);
+    quotaStub = env.DAILY_QUOTA.get(env.DAILY_QUOTA.idFromName('global'));
+    const quota = await quotaStub.consume(DAILY_QUOTA_LIMIT, clientIp, DAILY_IP_QUOTA_LIMIT);
     if (!quota.allowed) {
+      if (quota.reason === 'ip') {
+        return jsonResponse(
+          {
+            error:
+              'You have reached the daily web search limit for this IP address. Please try again tomorrow (UTC) or use the Academic Papers tab.',
+          },
+          429
+        );
+      }
       return jsonResponse(
         {
           error:
@@ -280,7 +315,15 @@ async function handleSearch(request, env, ctx) {
         503
       );
     }
+    quotaConsumed = true;
   }
+
+  const refundQuota = () => {
+    if (quotaConsumed && quotaStub) {
+      quotaConsumed = false;
+      ctx.waitUntil(quotaStub.refund(clientIp).catch(() => {}));
+    }
+  };
 
   // Apply lens-specific retrieval bias and optional strict conservation context
   let effectiveQuery = rawQuery;
@@ -320,10 +363,12 @@ async function handleSearch(request, env, ctx) {
       },
     });
   } catch {
+    refundQuota();
     return jsonResponse({ error: 'Unable to reach Brave Search right now.' }, 502);
   }
 
   if (!braveResp.ok) {
+    refundQuota();
     const status = braveResp.status === 429 ? 429 : 502;
     const message =
       braveResp.status === 429

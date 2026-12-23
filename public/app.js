@@ -1,6 +1,22 @@
+const storageGet = (key) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const storageSet = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore when browser storage is blocked
+  }
+};
+
 (() => {
   // Default to crisp light mode unless the user explicitly chose dark mode
-  const saved = localStorage.getItem('artifind-theme');
+  const saved = storageGet('artifind-theme');
   const theme = saved === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', theme);
 })();
@@ -34,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     themeBtn.addEventListener('click', () => {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('artifind-theme', next);
+      storageSet('artifind-theme', next);
       syncLabel();
     });
   }
@@ -201,6 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const requestKey = `${query}|${webState.page}|${webState.lens}|${webState.strict}`;
     if (webState.loadedKey === requestKey) return;
+    webState.loadedKey = '';
 
     if (webState.abortController) {
       webState.abortController.abort();
@@ -254,6 +271,12 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 'No results matched with Strict field context enabled. Try turning it off or broadening your terms.'
           : 'No web results matched your search. Try different or broader terms.';
         listEl.appendChild(empty);
+        if (pagEl && webState.page > 1) {
+          pagEl.hidden = false;
+          if (prevBtn) prevBtn.disabled = false;
+          if (nextBtn) nextBtn.disabled = true;
+          if (pageInfo) pageInfo.textContent = `Page ${webState.page}`;
+        }
         return;
       }
 
@@ -440,6 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const requestKey = `${query}|${papersState.page}|${papersState.oaOnly}|${papersState.sort}`;
     if (papersState.loadedKey === requestKey) return;
+    papersState.loadedKey = '';
 
     if (papersState.abortController) {
       papersState.abortController.abort();
@@ -483,6 +507,12 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 'No open-access papers matched your search. Try turning off "Open Access only".'
           : 'No academic papers matched your search. Try broader terms.';
         listEl.appendChild(empty);
+        if (pagEl && papersState.page > 1) {
+          pagEl.hidden = false;
+          if (prevBtn) prevBtn.disabled = false;
+          if (nextBtn) nextBtn.disabled = true;
+          if (pageInfo) pageInfo.textContent = `Page ${papersState.page}`;
+        }
         return;
       }
 
@@ -796,7 +826,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isInstalled =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true ||
-      localStorage.getItem(INSTALLED_KEY) === '1';
+      storageGet(INSTALLED_KEY) === '1';
 
     const ua = navigator.userAgent || '';
     const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -813,7 +843,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllInstallUi();
         return;
       }
-      const dismissed = localStorage.getItem(DISMISS_KEY) === '1';
+      const dismissed = storageGet(DISMISS_KEY) === '1';
       if (dismissed) {
         installToast.hidden = true;
         installTopBtn.hidden = false;
@@ -824,7 +854,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const dismissToast = () => {
-      localStorage.setItem(DISMISS_KEY, '1');
+      storageSet(DISMISS_KEY, '1');
       installToast.hidden = true;
       if (installIosHint) installIosHint.hidden = true;
       if (!isInstalled && (deferredPrompt || isIosSafari)) {
@@ -841,7 +871,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const { outcome } = await promptEvent.userChoice;
           if (outcome === 'accepted') {
             isInstalled = true;
-            localStorage.setItem(INSTALLED_KEY, '1');
+            storageSet(INSTALLED_KEY, '1');
             hideAllInstallUi();
           } else {
             dismissToast();
@@ -870,14 +900,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       // Slight delay on first visit so the toast feels calm and unobtrusive
-      const delay = localStorage.getItem(DISMISS_KEY) === '1' ? 0 : 1200;
+      const delay = storageGet(DISMISS_KEY) === '1' ? 0 : 1200;
       window.setTimeout(showInstallUi, delay);
     });
 
     window.addEventListener('appinstalled', () => {
       isInstalled = true;
       deferredPrompt = null;
-      localStorage.setItem(INSTALLED_KEY, '1');
+      storageSet(INSTALLED_KEY, '1');
       hideAllInstallUi();
     });
 
@@ -888,7 +918,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then((apps) => {
           if (Array.isArray(apps) && apps.length > 0) {
             isInstalled = true;
-            localStorage.setItem(INSTALLED_KEY, '1');
+            storageSet(INSTALLED_KEY, '1');
             hideAllInstallUi();
           }
         })
@@ -897,7 +927,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // iOS Safari has no beforeinstallprompt event; show the prompt directly
     if (isIosSafari && !isInstalled) {
-      const delay = localStorage.getItem(DISMISS_KEY) === '1' ? 0 : 1200;
+      const delay = storageGet(DISMISS_KEY) === '1' ? 0 : 1200;
       window.setTimeout(showInstallUi, delay);
     }
   }

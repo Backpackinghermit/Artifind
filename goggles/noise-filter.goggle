@@ -47,7 +47,7 @@ $discard,site=wildlifetrusts.org
 $discard,site=birdlife.org
 $discard,site=oceana.org
 $discard,site=rainforest-alliance.org
-$downrank=8,site=fws.gov
+$discard,site=fws.gov
 
 ! Ecology & utility conservation URL patterns
 */wildlife/*$downrank=6
@@ -110,8 +110,9 @@ $downrank=5,site=slideshare.net
 
 ! ============================================================================
 ! Duplicate Wiki / Figure-Only & Off-Topic Subpaths on Heritage Domains
+! Using $discard so these override domain-level $boost rules ($boost > $downrank)
 ! ============================================================================
-/index.php*$downrank=8,site=conservation-wiki.com
-*/figures/*$downrank=8,site=heritagesciencejournal.springeropen.com
-/listing/*$downrank=6,site=historicengland.org.uk
-/education/teaching-resources/*$downrank=6,site=nationalarchives.gov.uk
+/index.php*$discard,site=conservation-wiki.com
+*/figures/*$discard,site=heritagesciencejournal.springeropen.com
+/listing/*$discard,site=historicengland.org.uk
+/education/teaching-resources/*$discard,site=nationalarchives.gov.uk

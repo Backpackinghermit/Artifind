@@ -2,6 +2,9 @@
 """
 Artifind Goggles Validator & Live Benchmark Runner
 
+Mirrors the exact Goggles stacks, lens retrieval hints, count=15, and extra_snippets
+used in src/worker.js so benchmark results match what live users see.
+
 Usage:
   1. Validate all .goggle files offline (no API key needed):
        python3 scripts/benchmark_goggles.py --validate
@@ -10,6 +13,8 @@ Usage:
        BRAVE_API_KEY=your_key python3 scripts/benchmark_goggles.py
        BRAVE_API_KEY=your_key python3 scripts/benchmark_goggles.py --lens=blogs
        BRAVE_API_KEY=your_key python3 scripts/benchmark_goggles.py --query="Paraloid B-72 solubility"
+       BRAVE_API_KEY=your_key python3 scripts/benchmark_goggles.py --query="consolidation" --strict
+       BRAVE_API_KEY=your_key python3 scripts/benchmark_goggles.py --query="Paraloid B-72" --lens=blogs --no-hints
 """
 
 import argparse
@@ -28,33 +33,65 @@ ROOT = Path(__file__).resolve().parent.parent
 GOGGLES_DIR = ROOT / "goggles"
 RAW_BASE = "https://raw.githubusercontent.com/Backpackinghermit/Artifind/main/goggles"
 
-CORE_GOGGLES = [
-    f"{RAW_BASE}/core-conservation.goggle",
-    f"{RAW_BASE}/noise-filter.goggle",
-]
+CORE_GOGGLE = f"{RAW_BASE}/core-conservation.goggle"
+NOISE_GOGGLE = f"{RAW_BASE}/noise-filter.goggle"
 
-LENS_MAP = {
-    "all": None,
-    "blogs": f"{RAW_BASE}/lens-blogs-labs.goggle",
-    "treatments": f"{RAW_BASE}/lens-treatments.goggle",
-    "fine-art": f"{RAW_BASE}/lens-fine-art.goggle",
-    "archaeology": f"{RAW_BASE}/lens-archaeology.goggle",
-    "materials": f"{RAW_BASE}/lens-materials.goggle",
+# Kept in sync with LENS_CONFIG in src/worker.js
+LENS_CONFIG = {
+    "all": {
+        "goggles": [CORE_GOGGLE, NOISE_GOGGLE],
+        "hint": "",
+        "skip_re": None,
+    },
+    "blogs": {
+        "goggles": [NOISE_GOGGLE, f"{RAW_BASE}/lens-blogs-labs.goggle"],
+        "hint": ' (blog OR "conservation lab" OR "behind the scenes" OR "collections care")',
+        "skip_re": re.compile(r"\bblog\b", re.IGNORECASE),
+    },
+    "treatments": {
+        "goggles": [CORE_GOGGLE, NOISE_GOGGLE, f"{RAW_BASE}/lens-treatments.goggle"],
+        "hint": ' (treatment OR "case study" OR cleaning OR consolidation OR repair OR stabilization)',
+        "skip_re": re.compile(
+            r"\b(treatment\w*|repair\w*|cleaning|consolidation|inpainting|retouching|lining|stabilization)\b",
+            re.IGNORECASE,
+        ),
+    },
+    "fine-art": {
+        "goggles": [CORE_GOGGLE, NOISE_GOGGLE, f"{RAW_BASE}/lens-fine-art.goggle"],
+        "hint": ' (painting OR sculpture OR "fine art" OR canvas OR artwork OR "works on paper")',
+        "skip_re": re.compile(
+            r"\b(painting\w*|sculpture\w*|canvas|fine art|artwork\w*|mural\w*|fresco\w*)\b",
+            re.IGNORECASE,
+        ),
+    },
+    "archaeology": {
+        "goggles": [CORE_GOGGLE, NOISE_GOGGLE, f"{RAW_BASE}/lens-archaeology.goggle"],
+        "hint": " (archaeology OR archaeological OR excavation OR artifact OR artefact)",
+        "skip_re": re.compile(r"\b(archaeolog\w*|archeolog\w*|excavat\w*)\b", re.IGNORECASE),
+    },
+    "materials": {
+        "goggles": [CORE_GOGGLE, NOISE_GOGGLE, f"{RAW_BASE}/lens-materials.goggle"],
+        "hint": " (spectroscopy OR analysis OR chemistry OR polymer OR solubility OR pigment)",
+        "skip_re": re.compile(r"\b(spectroscop\w*|xrf|ftir|raman|chemistr\w*|polymer\w*)\b", re.IGNORECASE),
+    },
 }
+
+STRICT_SUFFIX = " (conservation OR heritage OR museum OR archival)"
+RESULTS_PER_PAGE = 15
 
 BENCHMARK_QUERIES = [
     # Specific conservation treatments & materials
     {"q": "Paraloid B-72 solubility", "category": "treatment", "lens": "all"},
-    {"q": "iron gall ink conservation", "category": "treatment", "lens": "all"},
+    {"q": "iron gall ink conservation", "category": "treatment", "lens": "treatments"},
     {"q": "parchment relative humidity", "category": "preventive", "lens": "all"},
     {"q": "wheat starch paste paper repair", "category": "treatment", "lens": "blogs"},
-    {"q": "beva 371 lining paintings", "category": "treatment", "lens": "all"},
+    {"q": "beva 371 lining paintings", "category": "fine-art", "lens": "fine-art"},
     # Analytical & materials science
     {"q": "XRF pigment analysis", "category": "materials", "lens": "materials"},
     {"q": "FTIR binder identification oil paint", "category": "materials", "lens": "materials"},
     {"q": "smalt discoloration blue pigment", "category": "materials", "lens": "materials"},
     # Small institutional blogs & behind-the-scenes lab notes
-    {"q": "textile conservation humidification blog", "category": "blogs", "lens": "blogs"},
+    {"q": "textile conservation humidification", "category": "blogs", "lens": "blogs"},
     {"q": "bronze disease treatment museum", "category": "blogs", "lens": "blogs"},
     {"q": "molded leather bookbinding repair", "category": "blogs", "lens": "blogs"},
     # Archaeology & field conservation
@@ -163,17 +200,37 @@ def run_validation() -> int:
         return 1
 
     print("\nAll Goggles files passed syntax and metadata checks.")
-    print("\nRaw URLs to register at https://search.brave.com/goggles/create :")
+    print("\nRaw URLs to register/refresh at https://search.brave.com/goggles/create :")
     for file_path in files:
         print(f"  {RAW_BASE}/{file_path.name}")
     return 0
 
 
-def brave_search(api_key: str, query: str, goggles: list[str], count: int = 5) -> list[dict]:
+def build_effective_query(raw_query: str, lens: str, strict: bool, use_hints: bool) -> str:
+    effective = raw_query
+    cfg = LENS_CONFIG[lens]
+
+    def try_append(suffix: str):
+        nonlocal effective
+        if not suffix:
+            return
+        candidate = f"{effective}{suffix}"
+        if len(candidate) <= 400 and len(candidate.split()) <= 50:
+            effective = candidate
+
+    if use_hints and cfg["hint"] and (not cfg["skip_re"] or not cfg["skip_re"].search(raw_query)):
+        try_append(cfg["hint"])
+    if strict:
+        try_append(STRICT_SUFFIX)
+    return effective
+
+
+def brave_search(api_key: str, query: str, goggles: list[str], count: int = RESULTS_PER_PAGE) -> list[dict]:
     params = [
         ("q", query),
         ("count", str(count)),
         ("result_filter", "web"),
+        ("extra_snippets", "true"),
     ]
     for g in goggles:
         params.append(("goggles", g))
@@ -209,7 +266,7 @@ def summarize_url(url_str: str) -> str:
     return f"{host}{p}"
 
 
-def run_benchmark(lens_override: str | None, single_query: str | None) -> int:
+def run_benchmark(lens_override: str | None, single_query: str | None, strict: bool, use_hints: bool, show: int) -> int:
     api_key = os.environ.get("BRAVE_API_KEY")
     if not api_key:
         print("Error: BRAVE_API_KEY environment variable is required for live benchmarking.", file=sys.stderr)
@@ -224,24 +281,25 @@ def run_benchmark(lens_override: str | None, single_query: str | None) -> int:
 
     for item in queries:
         active_lens = lens_override or item["lens"] or "all"
-        goggles = list(CORE_GOGGLES)
-        if LENS_MAP.get(active_lens):
-            goggles.append(LENS_MAP[active_lens])
+        goggles = LENS_CONFIG[active_lens]["goggles"]
+        effective_q = build_effective_query(item["q"], active_lens, strict, use_hints)
 
         print("\n" + "=" * 72)
-        print(f'QUERY: "{item["q"]}"  [{item["category"]} | lens={active_lens}]')
+        print(f'QUERY: "{item["q"]}"  [{item["category"]} | lens={active_lens} | strict={strict}]')
+        if effective_q != item["q"]:
+            print(f'SENT:  "{effective_q}"')
         print("=" * 72)
 
-        baseline = brave_search(api_key, item["q"], [], count=5)
+        baseline = brave_search(api_key, item["q"], [], count=RESULTS_PER_PAGE)
         time.sleep(1.1)
-        reranked = brave_search(api_key, item["q"], goggles, count=5)
+        reranked = brave_search(api_key, effective_q, goggles, count=RESULTS_PER_PAGE)
 
-        print("--- Baseline (no Goggles) ---")
-        for i, r in enumerate(baseline, start=1):
+        print(f"--- Baseline (no Goggles, {len(baseline)} returned, showing top {show}) ---")
+        for i, r in enumerate(baseline[:show], start=1):
             print(f"  {i}. {summarize_url(r.get('url', ''))} — {r.get('title', '')}")
 
-        print("--- Artifind Goggles ---")
-        for i, r in enumerate(reranked, start=1):
+        print(f"--- Artifind Live Equivalent ({len(reranked)} returned, showing top {show}) ---")
+        for i, r in enumerate(reranked[:show], start=1):
             print(f"  {i}. {summarize_url(r.get('url', ''))} — {r.get('title', '')}")
 
         time.sleep(1.1)
@@ -252,13 +310,16 @@ def run_benchmark(lens_override: str | None, single_query: str | None) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate or benchmark Artifind Brave Goggles.")
     parser.add_argument("--validate", action="store_true", help="Validate .goggle files offline")
-    parser.add_argument("--lens", choices=list(LENS_MAP.keys()), help="Override lens for live benchmark")
+    parser.add_argument("--lens", choices=list(LENS_CONFIG.keys()), help="Override lens for live benchmark")
     parser.add_argument("--query", help="Run a single custom query instead of the 15-query suite")
+    parser.add_argument("--strict", action="store_true", help="Enable strict conservation context suffix")
+    parser.add_argument("--no-hints", action="store_true", help="Disable lens retrieval hints for A/B comparison")
+    parser.add_argument("--show", type=int, default=5, help="Number of top results to display (default: 5)")
     args = parser.parse_args()
 
     if args.validate:
         return run_validation()
-    return run_benchmark(args.lens, args.query)
+    return run_benchmark(args.lens, args.query, args.strict, not args.no_hints, args.show)
 
 
 if __name__ == "__main__":

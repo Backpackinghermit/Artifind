@@ -26,14 +26,16 @@ https://blogs.*$boost=8
 */case-stud*$boost=6
 
 ! Museum TLD & independent/institutional blog platforms
+! Keep generic hosted-blog platforms modest ($boost=4) so single prolific
+! WordPress blogs don't crowd out museum & university custom-domain blogs.
+! Note: Omit *.org^$boost so $downrank on wikipedia.org takes effect.
 *.museum^$boost=8
-*.academicblogs.co.uk^$boost=9
-*.wordpress.com^$boost=8
-*.blogspot.com^$boost=8
-*.substack.com^$boost=7
+*.academicblogs.co.uk^$boost=8
+*.wordpress.com^$boost=4
+*.blogspot.com^$boost=4
+*.substack.com^$boost=4
 *.edu^$boost=3
 *.ac.uk^$boost=3
-*.org^$boost=1
 
 ! Conservation path signals (self-contained so this lens works without core-conservation)
 /conservation/$boost=5

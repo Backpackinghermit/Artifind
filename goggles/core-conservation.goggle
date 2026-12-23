@@ -193,4 +193,3 @@ $boost=2,site=talasonline.com
 *.govt.nz^$boost=2
 *.gov.au^$boost=2
 *.gouv.fr^$boost=2
-*.org^$boost=1
