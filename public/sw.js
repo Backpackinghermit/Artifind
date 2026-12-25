@@ -1,7 +1,7 @@
 // Minimal Service Worker for Artifind PWA installability.
 // Intentionally never intercepts or caches /api/* requests.
 
-const CACHE_NAME = 'artifind-shell-v1';
+const CACHE_NAME = 'artifind-shell-v2';
 const SHELL_ASSETS = ['/', '/styles.css', '/app.js', '/favicon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -32,8 +32,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for shell assets so deployments take effect immediately
+  // Network-first for shell assets so deployments take effect immediately.
+  // Always resolve to a valid Response (never undefined).
   event.respondWith(
-    fetch(req).catch(() => caches.match(req))
+    fetch(req).catch(async () => {
+      const cached = await caches.match(req);
+      if (cached) return cached;
+      if (req.mode === 'navigate') {
+        const shell = await caches.match('/');
+        if (shell) return shell;
+      }
+      return Response.error();
+    })
   );
 });

@@ -1,15 +1,18 @@
 /**
- * Artifind Cloudflare Worker — Brave Search API + Goggles Proxy
+ * Artifind Cloudflare Worker — Brave Search API + Goggles & OpenAlex Proxy
  *
- * Exposes GET /api/search?q=...&page=1&lens=all|blogs|archaeology|materials&strict=0|1
+ * Exposes:
+ *  - GET /api/search?q=...&page=1&lens=all|blogs|treatments|fine-art|archaeology|materials&strict=0|1
+ *  - GET /api/papers?q=...&page=1&oa=0|1&sort=relevance_score:desc|publication_date:desc|cited_by_count:desc
  * Static files in /public are served directly by Cloudflare Static Assets.
  *
  * Security & Cost Controls:
- *  - Per-IP Worker Rate Limiting binding (SEARCH_RATE_LIMITER: 20 req / 60s)
- *  - Global atomic daily Brave API cap via SQLite Durable Object (DAILY_QUOTA: 150 uncached calls / UTC day)
+ *  - Per-IP (IPv6 /64 normalized) Worker Rate Limiting binding (SEARCH_RATE_LIMITER: 20 req / 60s)
+ *  - Per-IP (40/day) & global (150/day) atomic Brave API caps via SQLite Durable Object (DAILY_QUOTA)
+ *  - Refunds quota when Brave requests fail or return invalid JSON
  *  - Same-origin + X-Requested-With check (blocks bare scripts & third-party cross-site fetches)
  *  - 6-hour edge cache (cached queries do not count toward daily quota)
- *  - Strict http/https URL sanitization and HTML entity stripping
+ *  - Strict http/https URL sanitization and single-pass HTML entity decoding
  */
 
 import { DurableObject } from 'cloudflare:workers';
@@ -59,7 +62,7 @@ const LENS_CONFIG = {
 };
 
 const STRICT_SUFFIX = ' (conservation OR heritage OR museum OR archival)';
-const CACHE_VERSION = '4';
+const CACHE_VERSION = '5';
 const RESULTS_PER_PAGE = 15;
 const MAX_PAGE = 10; // Brave Search offset supports 0..9
 const CACHE_TTL_SECONDS = 60 * 60 * 6; // 6 hours
@@ -67,6 +70,33 @@ const DAILY_QUOTA_LIMIT = 150; // Hard global cap on uncached Brave API calls pe
 const DAILY_IP_QUOTA_LIMIT = 40; // Per-IP daily cap so one noisy client cannot exhaust global quota
 
 const ALLOWED_EXACT_HOSTS = new Set(['artifind.org', 'www.artifind.org', 'localhost', '127.0.0.1']);
+
+const UPSTREAM_TIMEOUT_MS = 10_000;
+
+function normalizeClientIp(ip) {
+  if (!ip || typeof ip !== 'string') return 'unknown';
+  const trimmed = ip.trim();
+  if (!trimmed) return 'unknown';
+  if (!trimmed.includes(':')) return trimmed;
+
+  const lower = trimmed.toLowerCase();
+  const v4Mapped = lower.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4Mapped) return v4Mapped[1];
+
+  const halves = lower.split('::');
+  if (halves.length > 2) return lower;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = halves.length === 2 ? 8 - (left.length + right.length) : 0;
+  if (missing < 0) return lower;
+  const full = [...left, ...Array(missing).fill('0'), ...right];
+  if (full.length !== 8) return lower;
+  const first4 = full.slice(0, 4).map((h) => {
+    const val = Number.parseInt(h, 16);
+    return Number.isFinite(val) ? val.toString(16) : h;
+  });
+  return `${first4.join(':')}::/64`;
+}
 
 export class DailyQuota extends DurableObject {
   async _loadTodayState() {
@@ -78,10 +108,10 @@ export class DailyQuota extends DurableObject {
     return { day: today, count: 0, byIp: {} };
   }
 
-  async consume(globalLimit, ip, ipLimit) {
+  async consume(globalLimit, ipKey, ipLimit) {
     const state = await this._loadTodayState();
-    const ipKey = ip || 'unknown';
-    const ipCount = state.byIp[ipKey] || 0;
+    const bucket = `ip:${ipKey || 'unknown'}`;
+    const ipCount = Object.prototype.hasOwnProperty.call(state.byIp, bucket) ? state.byIp[bucket] : 0;
 
     if (ipLimit && ipCount >= ipLimit) {
       return { allowed: false, reason: 'ip', count: state.count, ipCount };
@@ -92,16 +122,18 @@ export class DailyQuota extends DurableObject {
     }
 
     state.count += 1;
-    state.byIp[ipKey] = ipCount + 1;
+    state.byIp[bucket] = ipCount + 1;
     await this.ctx.storage.put('state', state);
-    return { allowed: true, reason: null, count: state.count, ipCount: state.byIp[ipKey] };
+    return { allowed: true, reason: null, count: state.count, ipCount: state.byIp[bucket] };
   }
 
-  async refund(ip) {
+  async refund(ipKey) {
     const state = await this._loadTodayState();
-    const ipKey = ip || 'unknown';
+    const bucket = `ip:${ipKey || 'unknown'}`;
     if (state.count > 0) state.count -= 1;
-    if (state.byIp[ipKey] > 0) state.byIp[ipKey] -= 1;
+    if (Object.prototype.hasOwnProperty.call(state.byIp, bucket) && state.byIp[bucket] > 0) {
+      state.byIp[bucket] -= 1;
+    }
     await this.ctx.storage.put('state', state);
   }
 }
@@ -163,16 +195,43 @@ function safeHttpUrl(raw) {
   }
 }
 
+const NAMED_HTML_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  rsquo: '\u2019',
+  lsquo: '\u2018',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  hellip: '\u2026',
+  middot: '\u00b7',
+  copy: '\u00a9',
+  reg: '\u00ae',
+  trade: '\u2122',
+};
+
 function decodeHtmlEntities(str) {
   if (!str) return '';
   return str
     .replace(/<[^>]*>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (match, dec, hex, named) => {
+      if (dec || hex) {
+        const code = Number.parseInt(dec || hex, dec ? 10 : 16);
+        if (code >= 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)) {
+          return String.fromCodePoint(code);
+        }
+        return match;
+      }
+      const key = named.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(NAMED_HTML_ENTITIES, key)
+        ? NAMED_HTML_ENTITIES[key]
+        : match;
+    })
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -216,6 +275,7 @@ function formatResult(item) {
 }
 
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
+  const defaultCache = status === 200 ? {} : { 'Cache-Control': 'no-store' };
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
@@ -223,6 +283,7 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'X-Robots-Tag': 'noindex, nofollow',
+      ...defaultCache,
       ...extraHeaders,
     },
   });
@@ -237,7 +298,7 @@ async function handleSearch(request, env, ctx) {
     return jsonResponse({ error: 'Forbidden request' }, 403);
   }
 
-  const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const clientIp = normalizeClientIp(request.headers.get('CF-Connecting-IP'));
 
   // Per-IP Worker rate limiting (protects both artifind.org and *.workers.dev)
   if (env.SEARCH_RATE_LIMITER) {
@@ -256,7 +317,7 @@ async function handleSearch(request, env, ctx) {
   }
 
   const reqUrl = new URL(request.url);
-  const rawQuery = (reqUrl.searchParams.get('q') || '').trim();
+  const rawQuery = (reqUrl.searchParams.get('q') || '').replace(/\s+/g, ' ').trim();
   if (!rawQuery) {
     return jsonResponse({ error: 'Missing search query parameter "q".' }, 400);
   }
@@ -298,6 +359,9 @@ async function handleSearch(request, env, ctx) {
     quotaStub = env.DAILY_QUOTA.get(env.DAILY_QUOTA.idFromName('global'));
     const quota = await quotaStub.consume(DAILY_QUOTA_LIMIT, clientIp, DAILY_IP_QUOTA_LIMIT);
     if (!quota.allowed) {
+      console.warn(
+        JSON.stringify({ event: 'daily_quota_exceeded', reason: quota.reason, endpoint: '/api/search' })
+      );
       if (quota.reason === 'ip') {
         return jsonResponse(
           {
@@ -354,21 +418,33 @@ async function handleSearch(request, env, ctx) {
   }
 
   let braveResp;
+  let data;
   try {
     braveResp = await fetch(braveUrl.toString(), {
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       headers: {
         Accept: 'application/json',
         'Accept-Encoding': 'gzip',
         'X-Subscription-Token': env.BRAVE_API_KEY,
       },
     });
-  } catch {
+  } catch (err) {
     refundQuota();
+    console.error(
+      JSON.stringify({
+        event: 'upstream_fetch_error',
+        endpoint: '/api/search',
+        error: err && err.name ? err.name : 'Error',
+      })
+    );
     return jsonResponse({ error: 'Unable to reach Brave Search right now.' }, 502);
   }
 
   if (!braveResp.ok) {
     refundQuota();
+    console.error(
+      JSON.stringify({ event: 'upstream_http_error', endpoint: '/api/search', status: braveResp.status })
+    );
     const status = braveResp.status === 429 ? 429 : 502;
     const message =
       braveResp.status === 429
@@ -377,7 +453,19 @@ async function handleSearch(request, env, ctx) {
     return jsonResponse({ error: message }, status);
   }
 
-  const data = await braveResp.json();
+  try {
+    data = await braveResp.json();
+  } catch (err) {
+    refundQuota();
+    console.error(
+      JSON.stringify({
+        event: 'upstream_parse_error',
+        endpoint: '/api/search',
+        error: err && err.name ? err.name : 'SyntaxError',
+      })
+    );
+    return jsonResponse({ error: 'Search provider returned an invalid response. Please try again.' }, 502);
+  }
   const rawResults = (data.web && Array.isArray(data.web.results) && data.web.results) || [];
   const results = rawResults.map(formatResult);
   const moreAvailable = Boolean(
@@ -412,7 +500,7 @@ async function handlePapers(request, env, ctx) {
   }
 
   if (env.SEARCH_RATE_LIMITER) {
-    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const clientIp = normalizeClientIp(request.headers.get('CF-Connecting-IP'));
     const { success } = await env.SEARCH_RATE_LIMITER.limit({ key: `ip:${clientIp}` });
     if (!success) {
       return jsonResponse(
@@ -424,7 +512,7 @@ async function handlePapers(request, env, ctx) {
   }
 
   const reqUrl = new URL(request.url);
-  const rawQuery = (reqUrl.searchParams.get('q') || '').trim();
+  const rawQuery = (reqUrl.searchParams.get('q') || '').replace(/\s+/g, ' ').trim();
   if (!rawQuery) {
     return jsonResponse({ error: 'Missing search query parameter "q".' }, 400);
   }
@@ -474,13 +562,27 @@ async function handlePapers(request, env, ctx) {
   }
 
   let oaResp;
+  let data;
   try {
-    oaResp = await fetch(openAlexUrl.toString(), { headers });
-  } catch {
+    oaResp = await fetch(openAlexUrl.toString(), {
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      headers,
+    });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'upstream_fetch_error',
+        endpoint: '/api/papers',
+        error: err && err.name ? err.name : 'Error',
+      })
+    );
     return jsonResponse({ error: 'Unable to reach OpenAlex right now. Please try again.' }, 502);
   }
 
   if (!oaResp.ok) {
+    console.error(
+      JSON.stringify({ event: 'upstream_http_error', endpoint: '/api/papers', status: oaResp.status })
+    );
     const status = oaResp.status === 429 ? 429 : 502;
     const message =
       oaResp.status === 429
@@ -491,7 +593,18 @@ async function handlePapers(request, env, ctx) {
     return jsonResponse({ error: message }, status);
   }
 
-  const data = await oaResp.json();
+  try {
+    data = await oaResp.json();
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'upstream_parse_error',
+        endpoint: '/api/papers',
+        error: err && err.name ? err.name : 'SyntaxError',
+      })
+    );
+    return jsonResponse({ error: 'OpenAlex returned an invalid response. Please try again.' }, 502);
+  }
   const payload = {
     meta: { count: (data.meta && data.meta.count) || 0 },
     results: Array.isArray(data.results) ? data.results : [],

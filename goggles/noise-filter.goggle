@@ -50,14 +50,15 @@ $discard,site=rainforest-alliance.org
 $discard,site=fws.gov
 
 ! Ecology & utility conservation URL patterns
-*/wildlife/*$downrank=6
-*/endangered-species*$downrank=6
-*/biodiversity/*$downrank=6
-*/energy-conservation*$downrank=6
-*/water-conservation*$downrank=6
-*/soil-conservation*$downrank=6
-*/marine-conservation*$downrank=6
-*/forest-conservation*$downrank=6
+! Using $discard so .gov/.edu TLD and /conservation/ boosts cannot cancel these ($boost > $downrank)
+*/wildlife/*$discard
+*/endangered-species*$discard
+*/biodiversity/*$discard
+*/energy-conservation*$discard
+*/water-conservation*$discard
+*/soil-conservation*$discard
+*/marine-conservation*$discard
+*/forest-conservation*$discard
 
 ! ============================================================================
 ! Commercial Property/Disaster/Auto Restoration & Home Improvement
@@ -77,11 +78,11 @@ $downrank=7,site=lowes.com
 $downrank=7,site=menards.com
 $downrank=7,site=acehardware.com
 
-*/water-damage*$downrank=6
-*/fire-damage*$downrank=6
-*/mold-remediation*$downrank=6
-*/classic-car-restoration*$downrank=6
-*/auto-restoration*$downrank=6
+*/water-damage*$discard
+*/fire-damage*$discard
+*/mold-remediation*$discard
+*/classic-car-restoration*$discard
+*/auto-restoration*$discard
 
 ! ============================================================================
 ! Social Media, E-Commerce & Low-Signal Aggregators

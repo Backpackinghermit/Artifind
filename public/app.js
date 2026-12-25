@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const PAPERS_API = '/api/papers';
   const PER_PAGE = 15;
   const VALID_LENSES = new Set(['all', 'blogs', 'treatments', 'fine-art', 'archaeology', 'materials']);
+  const VALID_PAPER_SORTS = new Set(['relevance_score:desc', 'publication_date:desc', 'cited_by_count:desc']);
 
   const safeHttpUrl = (raw) => {
     if (!raw || typeof raw !== 'string') return '';
@@ -79,20 +80,34 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Search mode switching on index.html
-  const params = new URLSearchParams(window.location.search);
-  const query = (params.get('q') || '').trim();
-  const initialTab = params.get('tab') === 'papers' ? 'papers' : 'web';
-  const initialLensParam = (params.get('lens') || 'all').toLowerCase();
-  const initialLens = VALID_LENSES.has(initialLensParam) ? initialLensParam : 'all';
-  const initialStrict = params.get('strict') === '1';
-  const initialWebPage = Math.min(Math.max(Number.parseInt(params.get('page') || '1', 10) || 1, 1), 10);
+  const parseUrlState = () => {
+    const p = new URLSearchParams(window.location.search);
+    const lensParam = (p.get('lens') || 'all').toLowerCase();
+    const sortParam = p.get('sort') || 'relevance_score:desc';
+    return {
+      query: (p.get('q') || '').trim(),
+      tab: p.get('tab') === 'papers' ? 'papers' : 'web',
+      lens: VALID_LENSES.has(lensParam) ? lensParam : 'all',
+      strict: p.get('strict') === '1',
+      webPage: Math.min(Math.max(Number.parseInt(p.get('page') || '1', 10) || 1, 1), 10),
+      papersPage: Math.min(Math.max(Number.parseInt(p.get('ppage') || '1', 10) || 1, 1), 100),
+      oaOnly: p.get('oa') === '1',
+      sort: VALID_PAPER_SORTS.has(sortParam) ? sortParam : 'relevance_score:desc',
+    };
+  };
+
+  const initialState = parseUrlState();
+  const query = initialState.query;
+  const initialTab = initialState.tab;
   const isSearchPage = document.body.classList.contains('mode-home');
+
+  let activeTab = initialTab;
 
   // Brave Web Search state & helpers
   const webState = {
-    page: initialWebPage,
-    lens: initialLens,
-    strict: initialStrict,
+    page: initialState.webPage,
+    lens: initialState.lens,
+    strict: initialState.strict,
     loadedKey: '',
     abortController: null,
   };
@@ -149,12 +164,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const h3 = document.createElement('h3');
     h3.className = 'web-title';
-    const link = document.createElement('a');
-    link.href = safeHttpUrl(item.url) || '#';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = item.title || 'Untitled result';
-    h3.appendChild(link);
+    const titleUrl = safeHttpUrl(item.url);
+    const titleText = item.title || 'Untitled result';
+    if (titleUrl) {
+      const link = document.createElement('a');
+      link.href = titleUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = titleText;
+      h3.appendChild(link);
+    } else {
+      const span = document.createElement('span');
+      span.textContent = titleText;
+      h3.appendChild(span);
+    }
     article.appendChild(h3);
 
     if (item.description) {
@@ -174,8 +197,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return article;
   };
 
-  const syncWebUrl = () => {
+  const syncHistoryUrl = (push = false) => {
     const nextUrl = new URL(window.location.href);
+    if (activeTab === 'papers') {
+      nextUrl.searchParams.set('tab', 'papers');
+    } else {
+      nextUrl.searchParams.delete('tab');
+    }
     if (webState.lens !== 'all') {
       nextUrl.searchParams.set('lens', webState.lens);
     } else {
@@ -191,10 +219,38 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       nextUrl.searchParams.delete('page');
     }
-    window.history.replaceState(null, '', nextUrl.toString());
+    if (papersState.page > 1) {
+      nextUrl.searchParams.set('ppage', String(papersState.page));
+    } else {
+      nextUrl.searchParams.delete('ppage');
+    }
+    if (papersState.oaOnly) {
+      nextUrl.searchParams.set('oa', '1');
+    } else {
+      nextUrl.searchParams.delete('oa');
+    }
+    if (papersState.sort !== 'relevance_score:desc') {
+      nextUrl.searchParams.set('sort', papersState.sort);
+    } else {
+      nextUrl.searchParams.delete('sort');
+    }
 
+    const nextHref = nextUrl.toString();
+    if (nextHref !== window.location.href) {
+      if (push) {
+        window.history.pushState(null, '', nextHref);
+      } else {
+        window.history.replaceState(null, '', nextHref);
+      }
+    }
+
+    const topTabInput = document.getElementById('topTabInput');
     const topLensInput = document.getElementById('topLensInput');
     const topStrictInput = document.getElementById('topStrictInput');
+    if (topTabInput) {
+      topTabInput.disabled = activeTab !== 'papers';
+      topTabInput.value = activeTab === 'papers' ? 'papers' : '';
+    }
     if (topLensInput) {
       topLensInput.disabled = webState.lens === 'all';
       topLensInput.value = webState.lens === 'all' ? '' : webState.lens;
@@ -315,9 +371,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // OpenAlex Academic Papers state & helpers
   const papersState = {
-    page: 1,
-    oaOnly: false,
-    sort: 'relevance_score:desc',
+    page: initialState.papersPage,
+    oaOnly: initialState.oaOnly,
+    sort: initialState.sort,
     loadedKey: '',
     abortController: null,
   };
@@ -325,17 +381,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const reconstructAbstract = (invertedIndex, maxWords = 42) => {
     if (!invertedIndex || typeof invertedIndex !== 'object') return '';
     const words = [];
+    let truncated = false;
     for (const [word, positions] of Object.entries(invertedIndex)) {
       if (!Array.isArray(positions)) continue;
       for (const pos of positions) {
         if (pos < maxWords) {
           words[pos] = word;
+        } else {
+          truncated = true;
         }
       }
     }
     const text = words.filter(Boolean).join(' ').trim();
     if (!text) return '';
-    return words.length >= maxWords ? `${text}\u2026` : text;
+    return truncated ? `${text}\u2026` : text;
   };
 
   const formatAuthors = (authorships) => {
@@ -355,17 +414,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const titleUrl =
       safeHttpUrl(work.doi) ||
       safeHttpUrl(work.primary_location && work.primary_location.landing_page_url) ||
-      safeHttpUrl(work.id) ||
-      '#';
+      safeHttpUrl(work.id);
 
     const h3 = document.createElement('h3');
     h3.className = 'paper-title';
-    const titleLink = document.createElement('a');
-    titleLink.href = titleUrl;
-    titleLink.target = '_blank';
-    titleLink.rel = 'noopener noreferrer';
-    titleLink.textContent = work.title || 'Untitled work';
-    h3.appendChild(titleLink);
+    const titleText = work.title || 'Untitled work';
+    if (titleUrl) {
+      const titleLink = document.createElement('a');
+      titleLink.href = titleUrl;
+      titleLink.target = '_blank';
+      titleLink.rel = 'noopener noreferrer';
+      titleLink.textContent = titleText;
+      h3.appendChild(titleLink);
+    } else {
+      const span = document.createElement('span');
+      span.textContent = titleText;
+      h3.appendChild(span);
+    }
     article.appendChild(h3);
 
     // Metadata line: Authors · Venue · Year
@@ -559,56 +624,19 @@ document.addEventListener('DOMContentLoaded', () => {
     document.title = `${query} — Artifind`;
 
     const topInput = document.getElementById('topSearchInput');
-    const topTabInput = document.getElementById('topTabInput');
     if (topInput) topInput.value = query;
 
     const tabButtons = document.querySelectorAll('.source-tab');
     const panelWeb = document.getElementById('panelWeb');
     const panelPapers = document.getElementById('panelPapers');
-
-    const setActiveTab = (tab, updateUrl = true) => {
-      const isPapers = tab === 'papers';
-
-      tabButtons.forEach((btn) => {
-        const active = btn.dataset.tab === tab;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-selected', String(active));
-      });
-
-      if (panelWeb) panelWeb.hidden = isPapers;
-      if (panelPapers) panelPapers.hidden = !isPapers;
-
-      if (topTabInput) {
-        topTabInput.disabled = !isPapers;
-        topTabInput.value = isPapers ? 'papers' : '';
-      }
-
-      if (updateUrl) {
-        const nextUrl = new URL(window.location.href);
-        if (isPapers) {
-          nextUrl.searchParams.set('tab', 'papers');
-        } else {
-          nextUrl.searchParams.delete('tab');
-        }
-        window.history.replaceState(null, '', nextUrl.toString());
-      }
-
-      if (isPapers) {
-        fetchPapers();
-      } else {
-        fetchWebResults();
-      }
-    };
-
-    tabButtons.forEach((btn) => {
-      btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
-    });
-
-    // Web lens, strict context & pagination controls
     const lensPills = document.querySelectorAll('.lens-pill');
     const strictCheckbox = document.getElementById('webStrictContext');
     const webPrevBtn = document.getElementById('webPrev');
     const webNextBtn = document.getElementById('webNext');
+    const oaCheckbox = document.getElementById('papersOaOnly');
+    const sortSelect = document.getElementById('papersSort');
+    const prevBtn = document.getElementById('papersPrev');
+    const nextBtn = document.getElementById('papersNext');
 
     const syncLensPills = () => {
       lensPills.forEach((pill) => {
@@ -618,9 +646,43 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     };
 
-    syncLensPills();
-    if (strictCheckbox) strictCheckbox.checked = webState.strict;
-    syncWebUrl();
+    const syncControlsFromState = () => {
+      syncLensPills();
+      if (strictCheckbox) strictCheckbox.checked = webState.strict;
+      if (oaCheckbox) oaCheckbox.checked = papersState.oaOnly;
+      if (sortSelect) sortSelect.value = papersState.sort;
+    };
+
+    const setActiveTab = (tab, pushUrl = true) => {
+      activeTab = tab === 'papers' ? 'papers' : 'web';
+      const isPapers = activeTab === 'papers';
+
+      tabButtons.forEach((btn) => {
+        const active = btn.dataset.tab === activeTab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+
+      if (panelWeb) panelWeb.hidden = isPapers;
+      if (panelPapers) panelPapers.hidden = !isPapers;
+
+      syncHistoryUrl(pushUrl);
+
+      if (isPapers) {
+        fetchPapers();
+      } else {
+        fetchWebResults();
+      }
+    };
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.tab === activeTab) return;
+        setActiveTab(btn.dataset.tab, true);
+      });
+    });
+
+    syncControlsFromState();
 
     lensPills.forEach((pill) => {
       pill.addEventListener('click', () => {
@@ -629,7 +691,7 @@ document.addEventListener('DOMContentLoaded', () => {
         webState.lens = nextLens;
         webState.page = 1;
         syncLensPills();
-        syncWebUrl();
+        syncHistoryUrl(true);
         fetchWebResults();
       });
     });
@@ -638,7 +700,7 @@ document.addEventListener('DOMContentLoaded', () => {
       strictCheckbox.addEventListener('change', () => {
         webState.strict = strictCheckbox.checked;
         webState.page = 1;
-        syncWebUrl();
+        syncHistoryUrl(true);
         fetchWebResults();
       });
     }
@@ -647,7 +709,7 @@ document.addEventListener('DOMContentLoaded', () => {
       webPrevBtn.addEventListener('click', () => {
         if (webState.page > 1) {
           webState.page -= 1;
-          syncWebUrl();
+          syncHistoryUrl(true);
           fetchWebResults();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -658,23 +720,18 @@ document.addEventListener('DOMContentLoaded', () => {
       webNextBtn.addEventListener('click', () => {
         if (webState.page < 10) {
           webState.page += 1;
-          syncWebUrl();
+          syncHistoryUrl(true);
           fetchWebResults();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       });
     }
 
-    // Papers filter & pagination controls
-    const oaCheckbox = document.getElementById('papersOaOnly');
-    const sortSelect = document.getElementById('papersSort');
-    const prevBtn = document.getElementById('papersPrev');
-    const nextBtn = document.getElementById('papersNext');
-
     if (oaCheckbox) {
       oaCheckbox.addEventListener('change', () => {
         papersState.oaOnly = oaCheckbox.checked;
         papersState.page = 1;
+        syncHistoryUrl(true);
         fetchPapers();
       });
     }
@@ -683,6 +740,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sortSelect.addEventListener('change', () => {
         papersState.sort = sortSelect.value;
         papersState.page = 1;
+        syncHistoryUrl(true);
         fetchPapers();
       });
     }
@@ -691,6 +749,7 @@ document.addEventListener('DOMContentLoaded', () => {
       prevBtn.addEventListener('click', () => {
         if (papersState.page > 1) {
           papersState.page -= 1;
+          syncHistoryUrl(true);
           fetchPapers();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -700,10 +759,27 @@ document.addEventListener('DOMContentLoaded', () => {
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
         papersState.page += 1;
+        syncHistoryUrl(true);
         fetchPapers();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     }
+
+    window.addEventListener('popstate', () => {
+      const next = parseUrlState();
+      if (next.query !== query) {
+        window.location.reload();
+        return;
+      }
+      webState.lens = next.lens;
+      webState.strict = next.strict;
+      webState.page = next.webPage;
+      papersState.page = next.papersPage;
+      papersState.oaOnly = next.oaOnly;
+      papersState.sort = next.sort;
+      syncControlsFromState();
+      setActiveTab(next.tab, false);
+    });
 
     setActiveTab(initialTab, false);
   }
